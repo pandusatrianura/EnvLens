@@ -13,29 +13,123 @@ inputs:
     description: "Optional file path to save SARIF output when using --format sarif"
     required: false
     default: ""
+  version:
+    description: "Optional release tag to download (e.g. 'v0.1.0' or 'latest'); defaults to the action ref"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
   steps:
-    - name: Setup Go
+    - name: Download pre-built EnvLens binary
+      id: download
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPO: ${{ github.action_repository }}
+        RUNNER_OS: ${{ runner.os }}
+        RUNNER_ARCH: ${{ runner.arch }}
+      run: |
+        set -euo pipefail
+        tag="$INPUT_VERSION"
+        if [ -z "$tag" ] && [[ "$ACTION_REF" =~ ^v[0-9] ]]; then
+          tag="$ACTION_REF"
+        fi
+
+        if [ -z "$tag" ]; then
+          echo "downloaded=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        if [[ "$tag" != "latest" && ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][a-zA-Z0-9.]+)?$ ]]; then
+          echo "error: invalid version tag format: ${tag}" >&2
+          exit 2
+        fi
+
+        case "$RUNNER_OS" in
+          Linux) os="linux"; ext="" ;;
+          macOS) os="darwin"; ext="" ;;
+          Windows) os="windows"; ext=".exe" ;;
+          *) echo "downloaded=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+        esac
+
+        case "$RUNNER_ARCH" in
+          X64) arch="amd64" ;;
+          ARM64) arch="arm64" ;;
+          *) echo "downloaded=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+        esac
+
+        repo="${ACTION_REPO:-pandusatrianura/EnvLens}"
+        asset="envlens_${os}_${arch}${ext}"
+        if [ "$tag" = "latest" ]; then
+          base_url="https://github.com/${repo}/releases/latest/download"
+        else
+          base_url="https://github.com/${repo}/releases/download/${tag}"
+        fi
+
+        tmp_dir="$(mktemp -d)"
+        bin_path="${tmp_dir}/envlens${ext}"
+        checksums_path="${tmp_dir}/checksums.txt"
+
+        if ! curl -fsSL "${base_url}/${asset}" -o "$bin_path" || ! curl -fsSL "${base_url}/checksums.txt" -o "$checksums_path"; then
+          echo "Pre-built release binary not available for ${tag}; falling back to source build."
+          echo "downloaded=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        expected_sha="$(awk -v file="$asset" '$2 == file { print $1 }' "$checksums_path")"
+        if [ -z "$expected_sha" ]; then
+          echo "Checksum entry missing for ${asset}; falling back to source build."
+          echo "downloaded=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        if command -v sha256sum >/dev/null 2>&1; then
+          actual_sha="$(sha256sum "$bin_path" | awk '{ print $1 }')"
+        else
+          actual_sha="$(shasum -a 256 "$bin_path" | awk '{ print $1 }')"
+        fi
+
+        if [ "$actual_sha" != "$expected_sha" ]; then
+          echo "error: SHA-256 checksum mismatch for ${asset}" >&2
+          exit 1
+        fi
+
+        chmod +x "$bin_path"
+        echo "bin_path=$bin_path" >> "$GITHUB_OUTPUT"
+        echo "downloaded=true" >> "$GITHUB_OUTPUT"
+
+    - name: Setup Go (fallback)
+      if: steps.download.outputs.downloaded != 'true'
       uses: actions/setup-go@v5
       with:
         go-version: "1.26.x"
         check-latest: true
 
-    - name: Build EnvLens
+    - name: Build EnvLens from source (fallback)
+      if: steps.download.outputs.downloaded != 'true'
+      id: build
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
+        RUNNER_OS: ${{ runner.os }}
       run: |
+        set -euo pipefail
+        ext=""
+        if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+        tmp_dir="$(mktemp -d)"
+        bin_path="${tmp_dir}/envlens${ext}"
         cd "$ACTION_PATH"
-        CGO_ENABLED=0 go build -o /tmp/envlens ./cmd/envlens
+        CGO_ENABLED=0 go build -o "$bin_path" ./cmd/envlens
+        echo "bin_path=$bin_path" >> "$GITHUB_OUTPUT"
 
     - name: Run EnvLens
       shell: bash
       env:
         INPUT_COMMAND: ${{ inputs.command }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        BIN_PATH: ${{ steps.download.outputs.bin_path || steps.build.outputs.bin_path }}
       run: |
         set -euo pipefail
         read -r -a cmd_args <<< "$INPUT_COMMAND"
@@ -45,10 +139,10 @@ runs:
         fi
         if [ -n "$INPUT_SARIF_FILE" ]; then
           set +e
-          /tmp/envlens "${cmd_args[@]}" > "$INPUT_SARIF_FILE"
+          "$BIN_PATH" "${cmd_args[@]}" > "$INPUT_SARIF_FILE"
           status=$?
           set -e
           exit "$status"
         else
-          /tmp/envlens "${cmd_args[@]}"
+          "$BIN_PATH" "${cmd_args[@]}"
         fi
