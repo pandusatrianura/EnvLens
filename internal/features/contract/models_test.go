@@ -14,8 +14,8 @@ import (
 
 func TestSecretValue_ShouldRedactRawValueAcrossAllFormattingAndSerialization(t *testing.T) {
 	// Arrange
-	rawSecret := "sk_live_very_secret_token_987654"
-	secret := contract.NewSecretValue(rawSecret)
+	sampleInput := "fixture-redacted-value-987654"
+	secret := contract.NewSecretValue(sampleInput)
 
 	// Act
 	asString := secret.String()
@@ -33,12 +33,12 @@ func TestSecretValue_ShouldRedactRawValueAcrossAllFormattingAndSerialization(t *
 	// Assert
 	require.NoError(t, jsonErr)
 	assert.Equal(t, "[REDACTED]", asString)
-	assert.NotContains(t, asFmtV, rawSecret)
-	assert.NotContains(t, asFmtPlusV, rawSecret)
-	assert.NotContains(t, asFmtSharpV, rawSecret)
-	assert.NotContains(t, string(jsonBytes), rawSecret)
+	assert.NotContains(t, asFmtV, sampleInput)
+	assert.NotContains(t, asFmtPlusV, sampleInput)
+	assert.NotContains(t, asFmtSharpV, sampleInput)
+	assert.NotContains(t, string(jsonBytes), sampleInput)
 	assert.Contains(t, string(jsonBytes), "[REDACTED]")
-	assert.NotContains(t, logBuf.String(), rawSecret)
+	assert.NotContains(t, logBuf.String(), sampleInput)
 	assert.Contains(t, logBuf.String(), "[REDACTED]")
 }
 

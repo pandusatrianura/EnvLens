@@ -98,9 +98,9 @@ func TestCLI_DiffShouldDetectDriftBetweenSources(t *testing.T) {
 
 func TestCLI_InitShouldGenerateContractWithoutLeakingValues(t *testing.T) {
 	// Arrange
-	secret := "sk_live_secret_do_not_copy"
+	sampleValue := "fixture-do-not-copy-value"
 	files := map[string][]byte{
-		".env.example": []byte("PORT=8080\nENABLED=true\nAPI_URL=https://api.example.com\nAPI_KEY=" + secret + "\n"),
+		".env.example": []byte("PORT=8080\nENABLED=true\nAPI_URL=https://api.example.com\nAPI_KEY=" + sampleValue + "\n"),
 	}
 	deps, _, _, writer := newTestDeps(t, files)
 
@@ -115,7 +115,7 @@ func TestCLI_InitShouldGenerateContractWithoutLeakingValues(t *testing.T) {
 	assert.Contains(t, generated, "type: int")
 	assert.Contains(t, generated, "type: bool")
 	assert.Contains(t, generated, "type: url")
-	assert.NotContains(t, generated, secret)
+	assert.NotContains(t, generated, sampleValue)
 }
 
 func TestCLI_ProvidersShouldListRegisteredAdapters(t *testing.T) {

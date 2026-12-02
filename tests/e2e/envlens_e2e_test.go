@@ -24,7 +24,7 @@ func buildBinary(t *testing.T) string {
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	require.NoError(t, err)
 
-	cmd := exec.Command("go", "build", "-o", binPath, "./cmd/envlens")
+	cmd := exec.Command("go", "build", "-o", binPath, "./cmd/envlens") //nolint:gosec // NOLINT: compiles local test binary into t.TempDir()
 	cmd.Dir = repoRoot
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "failed to build envlens binary: %s", string(out))
@@ -33,7 +33,7 @@ func buildBinary(t *testing.T) string {
 
 func runCLI(t *testing.T, bin, workDir string, args ...string) (string, string, int) {
 	t.Helper()
-	cmd := exec.Command(bin, args...)
+	cmd := exec.Command(bin, args...) //nolint:gosec // NOLINT: invokes test-compiled envlens binary against temp fixtures
 	cmd.Dir = workDir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

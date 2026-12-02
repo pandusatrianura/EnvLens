@@ -85,23 +85,36 @@ func TestNewFormatter_ShouldRenderTerminalJSONAndSARIF(t *testing.T) {
 
 		// Assert
 		require.NoError(t, err)
-		var doc map[string]any
+		var doc struct {
+			Version string `json:"version"`
+			Runs    []struct {
+				Results []struct {
+					RuleID    string `json:"ruleId"`
+					Level     string `json:"level"`
+					Locations []struct {
+						PhysicalLocation struct {
+							ArtifactLocation struct {
+								URI string `json:"uri"`
+							} `json:"artifactLocation"`
+							Region struct {
+								StartLine int `json:"startLine"`
+							} `json:"region"`
+						} `json:"physicalLocation"`
+					} `json:"locations"`
+				} `json:"results"`
+			} `json:"runs"`
+		}
 		require.NoError(t, json.Unmarshal(buf.Bytes(), &doc))
-		assert.Equal(t, "2.1.0", doc["version"])
+		assert.Equal(t, "2.1.0", doc.Version)
+		require.Len(t, doc.Runs, 1)
+		require.Len(t, doc.Runs[0].Results, 2)
 
-		runs := doc["runs"].([]any)
-		require.Len(t, runs, 1)
-		run := runs[0].(map[string]any)
-		results := run["results"].([]any)
-		require.Len(t, results, 2)
-
-		first := results[0].(map[string]any)
-		assert.Equal(t, "ENVLENS004", first["ruleId"])
-		assert.Equal(t, "error", first["level"])
-		locs := first["locations"].([]any)
-		phys := locs[0].(map[string]any)["physicalLocation"].(map[string]any)
-		assert.Equal(t, ".env", phys["artifactLocation"].(map[string]any)["uri"])
-		assert.Equal(t, float64(3), phys["region"].(map[string]any)["startLine"])
+		first := doc.Runs[0].Results[0]
+		assert.Equal(t, "ENVLENS004", first.RuleID)
+		assert.Equal(t, "error", first.Level)
+		require.Len(t, first.Locations, 1)
+		assert.Equal(t, ".env", first.Locations[0].PhysicalLocation.ArtifactLocation.URI)
+		assert.Equal(t, 3, first.Locations[0].PhysicalLocation.Region.StartLine)
 	})
 
 	t.Run("should reject unknown format", func(t *testing.T) {

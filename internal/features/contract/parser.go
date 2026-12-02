@@ -47,7 +47,7 @@ func ParseBytes(data []byte) (Contract, error) {
 		}
 		return Contract{}, &ParseError{
 			Message: fmt.Sprintf("invalid YAML syntax: %v", err),
-			Err:     fmt.Errorf("%w: %v", ErrInvalidContract, err),
+			Err:     fmt.Errorf("%w: %w", ErrInvalidContract, err),
 		}
 	}
 
