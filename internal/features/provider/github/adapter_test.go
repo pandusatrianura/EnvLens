@@ -263,3 +263,52 @@ func TestAdapter_ShouldPaginateAndFailClosedWhenExceedingMaxPages(t *testing.T) 
 	require.Error(t, capErr)
 	assert.Contains(t, capErr.Error(), "exceeded pagination limit")
 }
+
+func TestAdapter_ShouldSkipSecretsEndpointWhenVariablesOnlyTrue(t *testing.T) {
+	// Arrange
+	secretsCalled := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/org/app/actions/variables":
+			respondJSON(w, map[string]any{
+				"total_count": 1,
+				"variables":   []map[string]string{{"name": "APP_ENV", "value": "staging"}},
+			})
+		case "/repos/org/app/actions/secrets":
+			secretsCalled = true
+			w.WriteHeader(http.StatusForbidden)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	adapter := github.NewAdapter(
+		github.WithBaseURL(srv.URL),
+		github.WithTokenProvider(func() string { return "tok" }),
+	)
+
+	// Act
+	snap, err := adapter.Fetch(context.Background(), provider.SourceRef{
+		Raw:      "gh://org/app?variables_only=true",
+		Scheme:   "gh",
+		Location: "org/app",
+		Params:   map[string]string{"variables_only": "true"},
+	})
+
+	// Assert
+	require.NoError(t, err)
+	assert.False(t, secretsCalled)
+	require.Len(t, snap.Vars, 1)
+	assert.Contains(t, snap.Vars, "APP_ENV")
+
+	// Invalid variables_only param fails closed
+	_, badErr := adapter.Fetch(context.Background(), provider.SourceRef{
+		Raw:      "gh://org/app?variables_only=invalid",
+		Scheme:   "gh",
+		Location: "org/app",
+		Params:   map[string]string{"variables_only": "invalid"},
+	})
+	require.Error(t, badErr)
+	assert.ErrorIs(t, badErr, provider.ErrInvalidSourceRef)
+}

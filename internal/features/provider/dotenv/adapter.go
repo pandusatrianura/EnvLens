@@ -37,7 +37,7 @@ func (a *Adapter) Fetch(ctx context.Context, ref provider.SourceRef) (contract.S
 		return contract.SourceSnapshot{}, fmt.Errorf("fetching dotenv %s: %w", ref.Location, err)
 	}
 
-	vars, err := parseDotenv(ref.Location, data)
+	vars, err := ParseBytes(ref.Location, data)
 	if err != nil {
 		return contract.SourceSnapshot{}, err
 	}
@@ -47,6 +47,11 @@ func (a *Adapter) Fetch(ctx context.Context, ref provider.SourceRef) (contract.S
 		Adapter: a.Name(),
 		Vars:    vars,
 	}, nil
+}
+
+// ParseBytes parses raw .env file bytes into a map of VarEntry keyed by variable name.
+func ParseBytes(path string, data []byte) (map[string]contract.VarEntry, error) {
+	return parseDotenv(path, data)
 }
 
 func parseDotenv(path string, data []byte) (map[string]contract.VarEntry, error) {

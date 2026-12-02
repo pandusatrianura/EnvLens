@@ -20,6 +20,7 @@ func TestParseSourceRef_ShouldParseExplicitSchemesAndAutoDetectFiles(t *testing.
 		wantScheme   string
 		wantLocation string
 		wantSelector string
+		wantParams   map[string]string
 		wantErr      bool
 	}{
 		{
@@ -82,6 +83,38 @@ func TestParseSourceRef_ShouldParseExplicitSchemesAndAutoDetectFiles(t *testing.
 			raw:     "config.toml",
 			wantErr: true,
 		},
+		{
+			name:         "should parse env scheme without location",
+			raw:          "env://",
+			wantScheme:   "env",
+			wantLocation: "",
+		},
+		{
+			name:         "should parse env scheme with prefix query and selector",
+			raw:          "env://process?prefix=APP_#APP_",
+			wantScheme:   "env",
+			wantLocation: "process",
+			wantSelector: "APP_",
+			wantParams:   map[string]string{"prefix": "APP_"},
+		},
+		{
+			name:         "should parse github scheme with variables_only query and environment selector",
+			raw:          "gh://org/app?variables_only=true#production",
+			wantScheme:   "gh",
+			wantLocation: "org/app",
+			wantSelector: "production",
+			wantParams:   map[string]string{"variables_only": "true"},
+		},
+		{
+			name:    "should reject invalid URL query encoding",
+			raw:     "env://?prefix=%ZZ",
+			wantErr: true,
+		},
+		{
+			name:    "should reject empty query parameter key",
+			raw:     "env://?=val",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -99,6 +132,9 @@ func TestParseSourceRef_ShouldParseExplicitSchemesAndAutoDetectFiles(t *testing.
 			assert.Equal(t, tt.wantScheme, got.Scheme)
 			assert.Equal(t, tt.wantLocation, got.Location)
 			assert.Equal(t, tt.wantSelector, got.Selector)
+			if tt.wantParams != nil {
+				assert.Equal(t, tt.wantParams, got.Params)
+			}
 		})
 	}
 }

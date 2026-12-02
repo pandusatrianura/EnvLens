@@ -74,6 +74,18 @@ func normalizeAndValidate(c *Contract) error {
 		c.Vars = make(map[string]Rule)
 	}
 
+	for i, src := range c.Sources {
+		trimmed := strings.TrimSpace(src)
+		if trimmed == "" {
+			return &ParseError{
+				Field:   "sources",
+				Message: "source entry cannot be empty",
+				Err:     ErrInvalidContract,
+			}
+		}
+		c.Sources[i] = trimmed
+	}
+
 	for key, rule := range c.Vars {
 		if strings.TrimSpace(key) == "" {
 			return &ParseError{

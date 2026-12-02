@@ -79,6 +79,37 @@ func TestCLI_CheckShouldReturnZeroWhenValidAndOneOnViolation(t *testing.T) {
 	assert.Contains(t, stdoutFail.String(), `"ENVLENS004"`)
 }
 
+func TestCLI_CheckShouldUseContractSourcesAndAllowCLIOverride(t *testing.T) {
+	// Arrange
+	files := map[string][]byte{
+		"envlens.yaml":       []byte("version: 1\nsources:\n  - .env.example\n  - docker-compose.yml\nvars:\n  PORT:\n    type: int\n    required: true\n"),
+		".env.example":       []byte("PORT=8080\n"),
+		"docker-compose.yml": []byte("services:\n  api:\n    environment:\n      PORT: invalid\n"),
+	}
+	deps, stdout, _, _ := newTestDeps(t, files)
+
+	// Act - uses sources from envlens.yaml when --source is omitted
+	code := cli.Execute(context.Background(), []string{"check", "--format", "json"}, deps)
+
+	// Assert
+	assert.Equal(t, report.ExitViolation, code)
+	var rep report.Report
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &rep))
+	assert.Equal(t, []string{".env.example", "docker-compose.yml"}, rep.Targets)
+	assert.Equal(t, 1, rep.Summary.Errors)
+
+	// Act - CLI --source flag overrides envlens.yaml sources
+	depsOverride, stdoutOverride, _, _ := newTestDeps(t, files)
+	overrideCode := cli.Execute(context.Background(), []string{"check", "--source", ".env.example", "--format", "json"}, depsOverride)
+
+	// Assert
+	assert.Equal(t, report.ExitOK, overrideCode)
+	var overrideRep report.Report
+	require.NoError(t, json.Unmarshal(stdoutOverride.Bytes(), &overrideRep))
+	assert.Equal(t, []string{".env.example"}, overrideRep.Targets)
+	assert.Equal(t, 0, overrideRep.Summary.Total)
+}
+
 func TestCLI_DiffShouldDetectDriftBetweenSources(t *testing.T) {
 	// Arrange
 	files := map[string][]byte{

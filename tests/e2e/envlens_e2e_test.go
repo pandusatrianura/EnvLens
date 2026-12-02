@@ -95,11 +95,74 @@ services:
 	assert.Contains(t, outSARIF, "ENVLENS101")
 	assert.NotContains(t, outSARIF, "pass@localhost")
 
-	// Act & Assert 4: providers lists all 4 built-in adapters
+	// Act & Assert 4: providers lists all 5 built-in adapters
 	outProviders, _, codeProv := runCLI(t, bin, dir, "providers")
 	assert.Equal(t, 0, codeProv)
 	assert.Contains(t, outProviders, "dotenv")
 	assert.Contains(t, outProviders, "compose")
 	assert.Contains(t, outProviders, "helm")
+	assert.Contains(t, outProviders, "env")
 	assert.Contains(t, outProviders, "gh")
+}
+
+func TestE2E_ShouldSupportContractSourcesComposeEnvFileAndProcessEnv(t *testing.T) {
+	// Arrange
+	bin := buildBinary(t)
+	dir := t.TempDir()
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".env.base"), []byte(
+		"PORT=8080\nDATABASE_URL=postgres://user:pass@localhost:5432/app\n",
+	), 0o600))
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte(`
+services:
+  api:
+    env_file:
+      - .env.base
+    environment:
+      PORT: 9000
+`), 0o600))
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "envlens.yaml"), []byte(`
+version: 1
+strict: true
+sources:
+  - .env.base
+  - docker-compose.yml
+vars:
+  PORT:
+    type: int
+    required: true
+  DATABASE_URL:
+    type: url
+    required: true
+`), 0o600))
+
+	// Act 1: check reads sources from envlens.yaml without --source flag
+	out, _, code := runCLI(t, bin, dir, "check")
+	assert.Equal(t, 0, code)
+	assert.Contains(t, out, "OK (check)")
+
+	// Arrange 2: runtime env:// validation with prefix filter
+	t.Setenv("ENVLENS_E2E_PORT", "8080")
+	t.Setenv("ENVLENS_E2E_MODE", "prod")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "runtime.yaml"), []byte(`
+version: 1
+strict: true
+sources:
+  - env://?prefix=ENVLENS_E2E_
+vars:
+  ENVLENS_E2E_PORT:
+    type: int
+    required: true
+  ENVLENS_E2E_MODE:
+    type: enum
+    required: true
+    values: [dev, prod]
+`), 0o600))
+
+	// Act 2
+	envOut, _, envCode := runCLI(t, bin, dir, "check", "--contract", "runtime.yaml")
+	assert.Equal(t, 0, envCode)
+	assert.Contains(t, envOut, "OK (check)")
 }

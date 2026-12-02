@@ -102,6 +102,9 @@ repos:
 ```yaml
 version: 1
 strict: true
+sources:
+  - .env.example
+  - docker-compose.yml
 vars:
   PORT:
     type: int
@@ -125,13 +128,14 @@ vars:
 | Scheme | Example | Notes |
 | --- | --- | --- |
 | `dotenv` | `.env`, `dotenv://.env.production` | Auto-detected for `.env*` files; tracks line numbers |
-| `compose` | `docker-compose.yml`, `compose://docker-compose.yml#api` | Supports list & map `environment`, optional `#service` filter |
+| `compose` | `docker-compose.yml`, `compose://docker-compose.yml#api` | Supports `environment` (list/map), `env_file` resolution, and optional `#service` filter |
 | `helm` | `values.yaml`, `helm://values.yaml#app.env`, `helm://configmap.yaml` | Extracts `env`/`secrets`/K8s `ConfigMap`/`Secret`, optional `#dot.path` |
-| `gh` | `gh://owner/repo`, `gh://owner/repo#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (requires `Actions variables: read` and `Secrets: read`) |
+| `env` | `env://`, `env://?prefix=APP_` | Reads runtime OS environment variables with optional prefix filtering |
+| `gh` | `gh://owner/repo`, `gh://owner/repo?variables_only=true#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (use `variables_only=true` when token lacks `Secrets: read`) |
 
 ## Contributing a Provider
 
-Want to add AWS SSM, Infisical, Doppler, Vault, or TOML support? See [Add a New Provider in 15 Minutes](docs/add-a-provider.md).
+Want to add AWS SSM, Infisical, Doppler, Terraform `tfvars`, or TOML support? See [Add a New Provider in 15 Minutes](docs/add-a-provider.md) and our [Good First Issues](docs/good-first-issues.md).
 
 ## License
 

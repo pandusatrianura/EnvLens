@@ -101,6 +101,7 @@ func (s SecretValue) Inspect(fn func(raw string)) {
 type Contract struct {
 	Version int             `yaml:"version"`
 	Strict  bool            `yaml:"strict"`
+	Sources []string        `yaml:"sources"`
 	Vars    map[string]Rule `yaml:"vars"`
 }
 

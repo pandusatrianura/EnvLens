@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,12 +24,13 @@ var (
 	ErrDuplicateProvider = errors.New("duplicate provider")
 )
 
-// SourceRef identifies a configuration source and optional sub-resource selector.
+// SourceRef identifies a configuration source, query parameters, and optional selector.
 type SourceRef struct {
 	Raw      string
 	Scheme   string
 	Location string
 	Selector string
+	Params   map[string]string
 }
 
 // Adapter fetches configuration keys and redacted values from a specific source type.
@@ -92,14 +94,26 @@ func ParseSourceRef(raw string) (SourceRef, error) {
 		body = trimmed[idx+3:]
 	}
 
+	var locationAndQuery string
 	if hashIdx := strings.Index(body, "#"); hashIdx >= 0 {
-		ref.Location = strings.TrimSpace(body[:hashIdx])
+		locationAndQuery = strings.TrimSpace(body[:hashIdx])
 		ref.Selector = strings.TrimSpace(body[hashIdx+1:])
 	} else {
-		ref.Location = strings.TrimSpace(body)
+		locationAndQuery = strings.TrimSpace(body)
 	}
 
-	if ref.Location == "" {
+	if qIdx := strings.Index(locationAndQuery, "?"); qIdx >= 0 {
+		ref.Location = strings.TrimSpace(locationAndQuery[:qIdx])
+		params, err := parseQueryParams(locationAndQuery[qIdx+1:], raw)
+		if err != nil {
+			return SourceRef{}, err
+		}
+		ref.Params = params
+	} else {
+		ref.Location = locationAndQuery
+	}
+
+	if ref.Location == "" && ref.Scheme != "env" {
 		return SourceRef{}, fmt.Errorf("%w: missing location in %q", ErrInvalidSourceRef, raw)
 	}
 
@@ -114,6 +128,24 @@ func ParseSourceRef(raw string) (SourceRef, error) {
 	return ref, nil
 }
 
+func parseQueryParams(rawQuery, fullRef string) (map[string]string, error) {
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid query parameters in %q: %w", ErrInvalidSourceRef, fullRef, err)
+	}
+	params := make(map[string]string, len(values))
+	for k, vals := range values {
+		key := strings.TrimSpace(k)
+		if key == "" {
+			return nil, fmt.Errorf("%w: empty query parameter key in %q", ErrInvalidSourceRef, fullRef)
+		}
+		if len(vals) > 0 {
+			params[key] = vals[0]
+		}
+	}
+	return params, nil
+}
+
 func inferSchemeFromPath(path string) (string, error) {
 	base := strings.ToLower(filepath.Base(path))
 	switch {
@@ -126,7 +158,7 @@ func inferSchemeFromPath(path string) (string, error) {
 		return "helm", nil
 	default:
 		return "", fmt.Errorf(
-			"%w: cannot infer provider scheme for %q (use dotenv://, compose://, helm://, or gh://)",
+			"%w: cannot infer provider scheme for %q (use dotenv://, compose://, helm://, env://, or gh://)",
 			ErrInvalidSourceRef, path,
 		)
 	}

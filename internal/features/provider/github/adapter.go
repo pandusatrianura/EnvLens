@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,12 +121,26 @@ func (a *Adapter) Fetch(ctx context.Context, ref provider.SourceRef) (contract.S
 		prefix += "/actions"
 	}
 
+	variablesOnly := false
+	if rawVal, hasParam := ref.Params["variables_only"]; hasParam {
+		parsed, parseErr := strconv.ParseBool(strings.TrimSpace(rawVal))
+		if parseErr != nil {
+			return contract.SourceSnapshot{}, fmt.Errorf(
+				"%w: invalid variables_only value %q (expected true or false)",
+				provider.ErrInvalidSourceRef, rawVal,
+			)
+		}
+		variablesOnly = parsed
+	}
+
 	vars := make(map[string]contract.VarEntry)
 	if err := a.fetchVariables(ctx, token, prefix+"/variables", ref.Location, vars); err != nil {
 		return contract.SourceSnapshot{}, err
 	}
-	if err := a.fetchSecrets(ctx, token, prefix+"/secrets", ref.Location, vars); err != nil {
-		return contract.SourceSnapshot{}, err
+	if !variablesOnly {
+		if err := a.fetchSecrets(ctx, token, prefix+"/secrets", ref.Location, vars); err != nil {
+			return contract.SourceSnapshot{}, err
+		}
 	}
 
 	return contract.SourceSnapshot{

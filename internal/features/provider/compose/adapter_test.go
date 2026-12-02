@@ -148,3 +148,131 @@ services:
 	assert.Contains(t, conflictErr.Error(), "conflicting definitions")
 	assert.Contains(t, conflictErr.Error(), "PORT")
 }
+
+func TestAdapter_ShouldResolveEnvFileWithPrecedenceAndOptionalFiles(t *testing.T) {
+	// Arrange
+	composeYAML := `
+services:
+  api:
+    env_file:
+      - .env.base
+      - path: .env.local
+        required: false
+    environment:
+      PORT: 9000
+`
+	adapter := compose.NewAdapter(provider.MemoryFileReader{
+		Files: map[string][]byte{
+			"deploy/docker-compose.yml": []byte(composeYAML),
+			"deploy/.env.base":          []byte("PORT=8080\nDATABASE_URL=postgres://localhost/app\n"),
+		},
+	})
+
+	// Act
+	snap, err := adapter.Fetch(context.Background(), provider.SourceRef{
+		Raw:      "compose://deploy/docker-compose.yml#api",
+		Scheme:   "compose",
+		Location: "deploy/docker-compose.yml",
+		Selector: "api",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.Len(t, snap.Vars, 2)
+	assert.Contains(t, snap.Vars, "DATABASE_URL")
+	assert.Equal(t, "deploy/.env.base", snap.Vars["DATABASE_URL"].SourcePath)
+
+	var gotPort string
+	snap.Vars["PORT"].Value.Inspect(func(raw string) { gotPort = raw })
+	assert.Equal(t, "9000", gotPort)
+}
+
+func TestAdapter_ShouldRejectUnsafeOrMissingRequiredEnvFiles(t *testing.T) {
+	tests := []struct {
+		name        string
+		composePath string
+		composeYAML string
+		wantErr     string
+	}{
+		{
+			name:        "should fail on missing required env_file",
+			composePath: "docker-compose.yml",
+			composeYAML: "services:\n  api:\n    env_file: .env.missing\n",
+			wantErr:     "env_file",
+		},
+		{
+			name:        "should reject path traversal escaping project root",
+			composePath: "docker-compose.yml",
+			composeYAML: "services:\n  api:\n    env_file: ../../etc/passwd\n",
+			wantErr:     "escapes project directory",
+		},
+		{
+			name:        "should reject absolute env_file path",
+			composePath: "docker-compose.yml",
+			composeYAML: "services:\n  api:\n    env_file: /etc/secrets.env\n",
+			wantErr:     "absolute env_file path",
+		},
+		{
+			name:        "should reject Windows drive-relative env_file path",
+			composePath: "docker-compose.yml",
+			composeYAML: "services:\n  api:\n    env_file: C:secrets.env\n",
+			wantErr:     "absolute env_file path",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			adapter := compose.NewAdapter(provider.MemoryFileReader{
+				Files: map[string][]byte{tt.composePath: []byte(tt.composeYAML)},
+			})
+
+			// Act
+			_, err := adapter.Fetch(context.Background(), provider.SourceRef{
+				Raw:      tt.composePath,
+				Scheme:   "compose",
+				Location: tt.composePath,
+			})
+
+			// Assert
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+func TestAdapter_ShouldResolveYAMLAliasesInsideEnvFileAndEnvSequences(t *testing.T) {
+	// Arrange
+	composeYAML := `
+x-base-env-file: &shared_env_file
+  path: .env.shared
+  required: true
+x-port-entry: &port_entry "PORT=8080"
+
+services:
+  api:
+    env_file:
+      - *shared_env_file
+    environment:
+      - *port_entry
+`
+	adapter := compose.NewAdapter(provider.MemoryFileReader{
+		Files: map[string][]byte{
+			"docker-compose.yml": []byte(composeYAML),
+			".env.shared":        []byte("APP_NAME=envlens\n"),
+		},
+	})
+
+	// Act
+	snap, err := adapter.Fetch(context.Background(), provider.SourceRef{
+		Raw:      "docker-compose.yml",
+		Scheme:   "compose",
+		Location: "docker-compose.yml",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.Len(t, snap.Vars, 2)
+	assert.Contains(t, snap.Vars, "APP_NAME")
+	assert.Contains(t, snap.Vars, "PORT")
+}

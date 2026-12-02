@@ -2,11 +2,16 @@ package compose
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/pandusatrianura/envlens/internal/features/contract"
 	"github.com/pandusatrianura/envlens/internal/features/provider"
+	"github.com/pandusatrianura/envlens/internal/features/provider/dotenv"
 	"github.com/pandusatrianura/envlens/internal/features/provider/yamlutil"
 	"gopkg.in/yaml.v3"
 )
@@ -59,13 +64,21 @@ func (a *Adapter) Fetch(ctx context.Context, ref provider.SourceRef) (contract.S
 		}
 		matchedService = true
 
-		envNode, hasEnv := yamlutil.FindMapValue(svcNode, "environment")
-		if !hasEnv {
-			continue
+		svcVars := make(map[string]contract.VarEntry)
+		if envFileNode, hasEnvFile := yamlutil.FindMapValue(svcNode, "env_file"); hasEnvFile {
+			if err := a.loadServiceEnvFiles(ctx, envFileNode, ref.Location, svcName, svcVars); err != nil {
+				return contract.SourceSnapshot{}, err
+			}
 		}
 
-		if err := extractServiceEnv(envNode, ref.Location, svcName, vars); err != nil {
-			return contract.SourceSnapshot{}, err
+		if envNode, hasEnv := yamlutil.FindMapValue(svcNode, "environment"); hasEnv {
+			extractServiceEnv(envNode, ref.Location, svcName, svcVars)
+		}
+
+		for k, entry := range svcVars {
+			if err := mergeComposeEntry(vars, ref.Location, k, entry); err != nil {
+				return contract.SourceSnapshot{}, err
+			}
 		}
 	}
 
@@ -80,43 +93,145 @@ func (a *Adapter) Fetch(ctx context.Context, ref provider.SourceRef) (contract.S
 	}, nil
 }
 
-func extractServiceEnv(envNode *yaml.Node, path, svcName string, dst map[string]contract.VarEntry) error {
+type envFileSpec struct {
+	Path     string
+	Required bool
+}
+
+func (a *Adapter) loadServiceEnvFiles(
+	ctx context.Context,
+	envFileNode *yaml.Node,
+	composePath, svcName string,
+	dst map[string]contract.VarEntry,
+) error {
+	specs, err := parseEnvFileSpecs(envFileNode, composePath)
+	if err != nil {
+		return err
+	}
+
+	for _, spec := range specs {
+		resolved, err := resolveEnvFilePath(composePath, spec.Path)
+		if err != nil {
+			return err
+		}
+
+		raw, err := a.reader.ReadFile(ctx, resolved)
+		if err != nil {
+			if !spec.Required && errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return fmt.Errorf("compose %s service %s env_file %s: %w", composePath, svcName, resolved, err)
+		}
+
+		parsed, err := dotenv.ParseBytes(resolved, raw)
+		if err != nil {
+			return fmt.Errorf("compose %s service %s env_file %s: %w", composePath, svcName, resolved, err)
+		}
+
+		for k, entry := range parsed {
+			if entry.Metadata == nil {
+				entry.Metadata = make(map[string]string)
+			}
+			entry.Metadata["service"] = svcName
+			dst[k] = entry
+		}
+	}
+
+	return nil
+}
+
+func parseEnvFileSpecs(node *yaml.Node, composePath string) ([]envFileSpec, error) {
+	node = yamlutil.UnwrapAlias(node)
+	if node == nil {
+		return nil, nil
+	}
+	switch node.Kind {
+	case yaml.ScalarNode:
+		p := strings.TrimSpace(node.Value)
+		if p == "" {
+			return nil, nil
+		}
+		return []envFileSpec{{Path: p, Required: true}}, nil
+	case yaml.SequenceNode:
+		specs := make([]envFileSpec, 0, len(node.Content))
+		for _, rawItem := range node.Content {
+			item := yamlutil.UnwrapAlias(rawItem)
+			if item == nil {
+				continue
+			}
+			switch item.Kind {
+			case yaml.ScalarNode:
+				p := strings.TrimSpace(item.Value)
+				if p != "" {
+					specs = append(specs, envFileSpec{Path: p, Required: true})
+				}
+			case yaml.MappingNode:
+				pathNode, ok := yamlutil.FindMapValue(item, "path")
+				if !ok || strings.TrimSpace(pathNode.Value) == "" {
+					return nil, fmt.Errorf("compose %s: env_file object entry missing path", composePath)
+				}
+				required := true
+				if reqNode, hasReq := yamlutil.FindMapValue(item, "required"); hasReq {
+					required = !strings.EqualFold(strings.TrimSpace(reqNode.Value), "false")
+				}
+				specs = append(specs, envFileSpec{
+					Path:     strings.TrimSpace(pathNode.Value),
+					Required: required,
+				})
+			}
+		}
+		return specs, nil
+	default:
+		return nil, nil
+	}
+}
+
+func resolveEnvFilePath(composePath, rawEnvPath string) (string, error) {
+	if filepath.IsAbs(rawEnvPath) || filepath.VolumeName(rawEnvPath) != "" || hasDrivePrefix(rawEnvPath) ||
+		strings.HasPrefix(rawEnvPath, "/") || strings.HasPrefix(rawEnvPath, `\`) {
+		return "", fmt.Errorf("compose %s: absolute env_file path %q is not allowed", composePath, rawEnvPath)
+	}
+
+	baseDir := path.Dir(filepath.ToSlash(composePath))
+	cleaned := path.Clean(path.Join(baseDir, filepath.ToSlash(rawEnvPath)))
+	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return "", fmt.Errorf("compose %s: env_file path %q escapes project directory", composePath, rawEnvPath)
+	}
+	return cleaned, nil
+}
+
+func hasDrivePrefix(p string) bool {
+	if len(p) < 2 || p[1] != ':' {
+		return false
+	}
+	return (p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z')
+}
+
+func extractServiceEnv(envNode *yaml.Node, path, svcName string, dst map[string]contract.VarEntry) {
 	meta := map[string]string{"service": svcName}
 
 	switch envNode.Kind {
 	case yaml.MappingNode:
-		parsed := make(map[string]contract.VarEntry)
-		yamlutil.ExtractMappingVars(envNode, path, meta, parsed)
-		for k, entry := range parsed {
-			if err := mergeComposeEntry(dst, path, k, entry); err != nil {
-				return err
-			}
-		}
+		yamlutil.ExtractMappingVars(envNode, path, meta, dst)
 	case yaml.SequenceNode:
-		for _, item := range envNode.Content {
-			if item.Kind != yaml.ScalarNode {
+		for _, rawItem := range envNode.Content {
+			item := yamlutil.UnwrapAlias(rawItem)
+			if item == nil || item.Kind != yaml.ScalarNode {
 				continue
 			}
 			raw := strings.TrimSpace(item.Value)
 			if raw == "" {
 				continue
 			}
-			var key string
-			var entry contract.VarEntry
 			if eqIdx := strings.IndexByte(raw, '='); eqIdx > 0 {
-				key = strings.TrimSpace(raw[:eqIdx])
+				key := strings.TrimSpace(raw[:eqIdx])
 				val := raw[eqIdx+1:]
-				entry = yamlutil.BuildVarEntry(key, val, path, item.Line, true, meta)
+				dst[key] = yamlutil.BuildVarEntry(key, val, path, item.Line, true, meta)
 			} else {
-				key = raw
-				entry = yamlutil.BuildVarEntry(raw, "", path, item.Line, false, meta)
-			}
-			if err := mergeComposeEntry(dst, path, key, entry); err != nil {
-				return err
+				dst[raw] = yamlutil.BuildVarEntry(raw, "", path, item.Line, false, meta)
 			}
 		}
 	}
-	return nil
 }
 
 func mergeComposeEntry(dst map[string]contract.VarEntry, path, key string, entry contract.VarEntry) error {

@@ -26,8 +26,8 @@ func ParseRoot(path string, data []byte) (*yaml.Node, error) {
 	return doc.Content[0], nil
 }
 
-// unwrapAlias resolves YAML alias nodes up to a bounded depth.
-func unwrapAlias(node *yaml.Node) *yaml.Node {
+// UnwrapAlias resolves YAML alias nodes up to a bounded depth.
+func UnwrapAlias(node *yaml.Node) *yaml.Node {
 	cur := node
 	for i := 0; i < 8 && cur != nil && cur.Kind == yaml.AliasNode; i++ {
 		cur = cur.Alias
@@ -37,13 +37,13 @@ func unwrapAlias(node *yaml.Node) *yaml.Node {
 
 // FindMapValue looks up key in a MappingNode and returns its value node.
 func FindMapValue(node *yaml.Node, key string) (*yaml.Node, bool) {
-	node = unwrapAlias(node)
+	node = UnwrapAlias(node)
 	if node == nil || node.Kind != yaml.MappingNode {
 		return nil, false
 	}
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		if node.Content[i].Value == key {
-			return unwrapAlias(node.Content[i+1]), true
+			return UnwrapAlias(node.Content[i+1]), true
 		}
 	}
 	return nil, false
@@ -130,13 +130,13 @@ func BuildVarEntry(key, rawVal, path string, line int, hasLiteral bool, baseMeta
 
 // ExtractMappingVars extracts scalar entries from a YAML MappingNode into dst.
 func ExtractMappingVars(node *yaml.Node, path string, baseMeta map[string]string, dst map[string]contract.VarEntry) {
-	node = unwrapAlias(node)
+	node = UnwrapAlias(node)
 	if node == nil || node.Kind != yaml.MappingNode {
 		return
 	}
 	for i := 0; i+1 < len(node.Content); i += 2 {
-		kNode := unwrapAlias(node.Content[i])
-		vNode := unwrapAlias(node.Content[i+1])
+		kNode := UnwrapAlias(node.Content[i])
+		vNode := UnwrapAlias(node.Content[i+1])
 		if kNode == nil || vNode == nil {
 			continue
 		}
@@ -151,12 +151,12 @@ func ExtractMappingVars(node *yaml.Node, path string, baseMeta map[string]string
 
 // ExtractK8sEnvListVars extracts Kubernetes-style `- name: KEY / value: VAL` entries into dst.
 func ExtractK8sEnvListVars(node *yaml.Node, path string, baseMeta map[string]string, dst map[string]contract.VarEntry) {
-	node = unwrapAlias(node)
+	node = UnwrapAlias(node)
 	if node == nil || node.Kind != yaml.SequenceNode {
 		return
 	}
 	for _, rawItem := range node.Content {
-		item := unwrapAlias(rawItem)
+		item := UnwrapAlias(rawItem)
 		if item == nil || item.Kind != yaml.MappingNode {
 			continue
 		}

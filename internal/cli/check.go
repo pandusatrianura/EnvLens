@@ -28,17 +28,6 @@ func newCheckCommand(deps Dependencies) *cobra.Command {
 			corrID := logger.NewCorrelationID()
 			ctx := cmd.Context()
 
-			if len(sources) == 0 {
-				sources = []string{".env"}
-			}
-
-			deps.Logger.Info("starting contract check",
-				"correlationId", corrID,
-				"operation", "check",
-				"contract", contractPath,
-				"sourceCount", len(sources),
-			)
-
 			formatter, err := report.NewFormatter(format)
 			if err != nil {
 				return err
@@ -54,8 +43,23 @@ func newCheckCommand(deps Dependencies) *cobra.Command {
 				return fmt.Errorf("parsing contract %s: %w", contractPath, err)
 			}
 
+			targetSources := sources
+			if len(targetSources) == 0 {
+				targetSources = schema.Sources
+			}
+			if len(targetSources) == 0 {
+				targetSources = []string{".env"}
+			}
+
+			deps.Logger.Info("starting contract check",
+				"correlationId", corrID,
+				"operation", "check",
+				"contract", contractPath,
+				"sourceCount", len(targetSources),
+			)
+
 			var allFindings []contract.Finding
-			for _, src := range sources {
+			for _, src := range targetSources {
 				snap, fetchErr := deps.Registry.Fetch(ctx, src)
 				if fetchErr != nil {
 					return fmt.Errorf("fetching source %s: %w", src, fetchErr)
@@ -63,7 +67,7 @@ func newCheckCommand(deps Dependencies) *cobra.Command {
 				allFindings = append(allFindings, validator.Validate(schema, snap)...)
 			}
 
-			rep := report.NewReport("check", sources, allFindings)
+			rep := report.NewReport("check", targetSources, allFindings)
 			if renderErr := formatter.Render(deps.Stdout, rep); renderErr != nil {
 				return fmt.Errorf("rendering report: %w", renderErr)
 			}

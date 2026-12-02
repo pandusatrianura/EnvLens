@@ -12,6 +12,7 @@ import (
 	"github.com/pandusatrianura/envlens/internal/features/provider"
 	"github.com/pandusatrianura/envlens/internal/features/provider/compose"
 	"github.com/pandusatrianura/envlens/internal/features/provider/dotenv"
+	"github.com/pandusatrianura/envlens/internal/features/provider/env"
 	"github.com/pandusatrianura/envlens/internal/features/provider/github"
 	"github.com/pandusatrianura/envlens/internal/features/provider/helm"
 	"github.com/pandusatrianura/envlens/internal/features/report"
@@ -68,6 +69,7 @@ func buildRegistry(reader provider.FileReader) (*provider.Registry, error) {
 		dotenv.NewAdapter(reader),
 		compose.NewAdapter(reader),
 		helm.NewAdapter(reader),
+		env.NewAdapter(nil),
 		github.NewAdapter(),
 	}
 	for _, a := range adapters {

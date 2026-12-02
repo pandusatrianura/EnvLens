@@ -15,6 +15,9 @@ func TestParse_ShouldParseValidContractWithAllRuleFields(t *testing.T) {
 	yamlInput := `
 version: 1
 strict: true
+sources:
+  - .env
+  - docker-compose.yml
 vars:
   PORT:
     type: int
@@ -40,6 +43,7 @@ vars:
 	require.NoError(t, err)
 	assert.Equal(t, 1, c.Version)
 	assert.True(t, c.Strict)
+	assert.Equal(t, []string{".env", "docker-compose.yml"}, c.Sources)
 	require.Len(t, c.Vars, 4)
 
 	assert.Equal(t, contract.TypeInt, c.Vars["PORT"].Type)
@@ -117,6 +121,18 @@ vars:
   PORT:
     type: int
     requried: true
+`,
+			wantErr: contract.ErrInvalidContract,
+		},
+		{
+			name: "should fail on empty source entry",
+			yamlInput: `
+version: 1
+sources:
+  - "   "
+vars:
+  PORT:
+    type: int
 `,
 			wantErr: contract.ErrInvalidContract,
 		},
