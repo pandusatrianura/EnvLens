@@ -1,0 +1,55 @@
+# Binaries
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test and coverage artifacts
+*.out
+coverage.html
+
+# Go workspace
+go.work
+
+# OS and Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# AI Assistants & Agent Configurations
+.agents/
+.agentwork/
+artifacts/
+.augment/
+.claude/
+.codebuddy/
+.codewhale/
+.codex/
+.continue/
+.cursor/
+.factory/
+.gemini/
+.github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/ci.yml
+!.github/workflows/release.yml
+!.github/PULL_REQUEST_TEMPLATE/
+.github/PULL_REQUEST_TEMPLATE/*
+!.github/PULL_REQUEST_TEMPLATE/new_provider.md
+.impeccable/
+.kilocode/
+.kiro/
+.opencode/
+.qoder/
+.roo/
+.schemas/
+.trae/
+.warp/
+.windsurf/
+

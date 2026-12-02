@@ -1,0 +1,67 @@
+# EnvLens
+
+**Schema contract validation & cross-source drift detection for `.env`, Docker Compose, Helm/Kubernetes, and GitHub Actions.**
+
+EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a single typed contract (`envlens.yaml`) and compares keys across your local files, containers, charts, and remote CI environments—without ever printing secret values.
+
+## Why EnvLens?
+
+- **Schema Contract (`envlens.yaml`):** Validate `int`, `float`, `bool`, `url`, `enum`, `regex`, `required`, `deprecated`, and `strict` mode.
+- **Cross-Source Drift (`envlens diff`):** Catch missing keys or redacted value drift between `.env.example`, `docker-compose.yml`, Helm `values.yaml`, and GitHub Actions Variables/Secrets.
+- **Redacted by Default:** All concrete values are wrapped in `SecretValue`—neither terminal logs, JSON reports, nor SARIF annotations expose raw secrets.
+- **CI-Native Output:** Supports `terminal`, `json`, and `sarif` (v2.1.0 for GitHub PR annotations) with standard exit codes (`0` clean, `1` violations/drift, `2` config/runtime error).
+
+## Quickstart
+
+```bash
+# Build static binary
+CGO_ENABLED=0 go build -o envlens ./cmd/envlens
+
+# Generate a starter envlens.yaml from .env.example (types inferred, values never copied)
+./envlens init --from .env.example --out envlens.yaml
+
+# Validate .env and docker-compose.yml against envlens.yaml
+./envlens check --contract envlens.yaml --source .env --source docker-compose.yml
+
+# Detect drift between two sources
+./envlens diff .env.example docker-compose.yml
+
+# Emit SARIF for GitHub Pull Request annotations
+./envlens check --source .env.example --format sarif > envlens.sarif
+```
+
+## Example `envlens.yaml`
+
+```yaml
+version: 1
+strict: true
+vars:
+  PORT:
+    type: int
+    required: true
+    description: HTTP listen port
+  APP_ENV:
+    type: enum
+    required: true
+    values: [development, staging, production]
+  DATABASE_URL:
+    type: url
+    required: true
+    regex: '^postgres(ql)?://'
+  LEGACY_TOKEN:
+    deprecated: true
+    deprecated_message: Use API_TOKEN instead
+```
+
+## Supported Sources
+
+| Scheme | Example | Notes |
+| --- | --- | --- |
+| `dotenv` | `.env`, `dotenv://.env.production` | Auto-detected for `.env*` files; tracks line numbers |
+| `compose` | `docker-compose.yml`, `compose://docker-compose.yml#api` | Supports list & map `environment`, optional `#service` filter |
+| `helm` | `values.yaml`, `helm://values.yaml#app.env`, `helm://configmap.yaml` | Extracts `env`/`secrets`/K8s `ConfigMap`/`Secret`, optional `#dot.path` |
+| `gh` | `gh://owner/repo`, `gh://owner/repo#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (requires `Actions variables: read` and `Secrets: read`) |
+
+## Contributing a Provider
+
+Want to add AWS SSM, Infisical, Doppler, Vault, or TOML support? See [Add a New Provider in 15 Minutes](docs/add-a-provider.md).

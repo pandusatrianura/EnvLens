@@ -1,0 +1,53 @@
+name: "EnvLens"
+description: "Validate environment contracts (envlens.yaml) and detect cross-source config drift"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  command:
+    description: "EnvLens subcommand and arguments (e.g. 'check --source .env.example --format sarif')"
+    required: false
+    default: "check --source .env.example"
+  sarif-file:
+    description: "Optional file path to save SARIF output when using --format sarif"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+
+    - name: Build EnvLens
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        cd "$ACTION_PATH"
+        CGO_ENABLED=0 go build -o /tmp/envlens ./cmd/envlens
+
+    - name: Run EnvLens
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set -euo pipefail
+        read -r -a cmd_args <<< "$INPUT_COMMAND"
+        if [ "${#cmd_args[@]}" -eq 0 ]; then
+          echo "error: command input cannot be empty" >&2
+          exit 2
+        fi
+        if [ -n "$INPUT_SARIF_FILE" ]; then
+          set +e
+          /tmp/envlens "${cmd_args[@]}" > "$INPUT_SARIF_FILE"
+          status=$?
+          set -e
+          exit "$status"
+        else
+          /tmp/envlens "${cmd_args[@]}"
+        fi
