@@ -13,12 +13,12 @@ import (
 
 func TestAdapter_ShouldReadAndFilterProcessEnvironmentWithoutLeakingSecrets(t *testing.T) {
 	// Arrange
-	sampleSecret := "fixture-env-secret-value-123"
+	sampleInput := "fixture-env-redacted-value-123"
 	adapter := env.NewAdapter(func() []string {
 		return []string{
 			"PATH=/usr/bin",
 			"APP_PORT=8080",
-			"APP_TOKEN=" + sampleSecret,
+			"APP_TOKEN=" + sampleInput,
 			"OTHER_VAR=ignored",
 		}
 	})
@@ -33,7 +33,7 @@ func TestAdapter_ShouldReadAndFilterProcessEnvironmentWithoutLeakingSecrets(t *t
 	require.NoError(t, err)
 	assert.Equal(t, "env", fullSnap.Adapter)
 	require.Len(t, fullSnap.Vars, 4)
-	assert.NotContains(t, fullSnap.Vars["APP_TOKEN"].Value.String(), sampleSecret)
+	assert.NotContains(t, fullSnap.Vars["APP_TOKEN"].Value.String(), sampleInput)
 
 	// Act - prefix filter via query parameter
 	prefixedSnap, err := adapter.Fetch(context.Background(), provider.SourceRef{
