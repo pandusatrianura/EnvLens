@@ -15,6 +15,7 @@ import (
 	"github.com/pandusatrianura/envlens/internal/features/provider/env"
 	"github.com/pandusatrianura/envlens/internal/features/provider/github"
 	"github.com/pandusatrianura/envlens/internal/features/provider/helm"
+	"github.com/pandusatrianura/envlens/internal/features/provider/toml"
 	"github.com/pandusatrianura/envlens/internal/features/report"
 	"github.com/pandusatrianura/envlens/internal/platform/logger"
 )
@@ -69,6 +70,7 @@ func buildRegistry(reader provider.FileReader) (*provider.Registry, error) {
 		dotenv.NewAdapter(reader),
 		compose.NewAdapter(reader),
 		helm.NewAdapter(reader),
+		toml.NewAdapter(reader),
 		env.NewAdapter(nil),
 		github.NewAdapter(),
 	}

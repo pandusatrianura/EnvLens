@@ -156,9 +156,11 @@ func inferSchemeFromPath(path string) (string, error) {
 	case (strings.Contains(base, "values") || strings.Contains(base, "configmap") || strings.Contains(base, "secret")) &&
 		(strings.HasSuffix(base, ".yml") || strings.HasSuffix(base, ".yaml")):
 		return "helm", nil
+	case strings.HasSuffix(base, ".toml"):
+		return "toml", nil
 	default:
 		return "", fmt.Errorf(
-			"%w: cannot infer provider scheme for %q (use dotenv://, compose://, helm://, env://, or gh://)",
+			"%w: cannot infer provider scheme for %q (use dotenv://, compose://, helm://, env://, toml://, or gh://)",
 			ErrInvalidSourceRef, path,
 		)
 	}

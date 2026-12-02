@@ -79,8 +79,14 @@ func TestParseSourceRef_ShouldParseExplicitSchemesAndAutoDetectFiles(t *testing.
 			wantErr: true,
 		},
 		{
+			name:         "should auto-detect toml filename",
+			raw:          "wrangler.toml",
+			wantScheme:   "toml",
+			wantLocation: "wrangler.toml",
+		},
+		{
 			name:    "should reject unrecognized filename without explicit scheme",
-			raw:     "config.toml",
+			raw:     "config.ini",
 			wantErr: true,
 		},
 		{

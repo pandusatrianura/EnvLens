@@ -95,12 +95,13 @@ services:
 	assert.Contains(t, outSARIF, "ENVLENS101")
 	assert.NotContains(t, outSARIF, "pass@localhost")
 
-	// Act & Assert 4: providers lists all 5 built-in adapters
+	// Act & Assert 4: providers lists all 6 built-in adapters
 	outProviders, _, codeProv := runCLI(t, bin, dir, "providers")
 	assert.Equal(t, 0, codeProv)
 	assert.Contains(t, outProviders, "dotenv")
 	assert.Contains(t, outProviders, "compose")
 	assert.Contains(t, outProviders, "helm")
+	assert.Contains(t, outProviders, "toml")
 	assert.Contains(t, outProviders, "env")
 	assert.Contains(t, outProviders, "gh")
 }
@@ -165,4 +166,18 @@ vars:
 	envOut, _, envCode := runCLI(t, bin, dir, "check", "--contract", "runtime.yaml")
 	assert.Equal(t, 0, envCode)
 	assert.Contains(t, envOut, "OK (check)")
+
+	// Arrange 3: wrangler.toml validation
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "wrangler.toml"), []byte(`
+name = "worker"
+
+[vars]
+PORT = 9000
+DATABASE_URL = "postgres://localhost:5432/app"
+`), 0o600))
+
+	// Act 3
+	tomlOut, _, tomlCode := runCLI(t, bin, dir, "check", "--source", "wrangler.toml")
+	assert.Equal(t, 0, tomlCode)
+	assert.Contains(t, tomlOut, "OK (check)")
 }
