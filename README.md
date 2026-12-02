@@ -11,23 +11,90 @@ EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a sing
 - **Redacted by Default:** All concrete values are wrapped in `SecretValue`—neither terminal logs, JSON reports, nor SARIF annotations expose raw secrets.
 - **CI-Native Output:** Supports `terminal`, `json`, and `sarif` (v2.1.0 for GitHub PR annotations) with standard exit codes (`0` clean, `1` violations/drift, `2` config/runtime error).
 
+## Installation
+
+### Go Install
+
+```bash
+go install github.com/pandusatrianura/envlens/cmd/envlens@latest
+```
+
+### Pre-built Binaries
+
+Download the single static binary for Linux, macOS, or Windows (`amd64` / `arm64`) from [GitHub Releases](https://github.com/pandusatrianura/EnvLens/releases).
+
+### Build from Source
+
+```bash
+CGO_ENABLED=0 go build -o envlens ./cmd/envlens
+```
+
 ## Quickstart
 
 ```bash
-# Build static binary
-CGO_ENABLED=0 go build -o envlens ./cmd/envlens
-
 # Generate a starter envlens.yaml from .env.example (types inferred, values never copied)
-./envlens init --from .env.example --out envlens.yaml
+envlens init --from .env.example --out envlens.yaml
 
 # Validate .env and docker-compose.yml against envlens.yaml
-./envlens check --contract envlens.yaml --source .env --source docker-compose.yml
+envlens check --contract envlens.yaml --source .env --source docker-compose.yml
 
 # Detect drift between two sources
-./envlens diff .env.example docker-compose.yml
+envlens diff .env.example docker-compose.yml
 
 # Emit SARIF for GitHub Pull Request annotations
-./envlens check --source .env.example --format sarif > envlens.sarif
+envlens check --source .env.example --format sarif > envlens.sarif
+```
+
+## GitHub Actions Integration
+
+Add EnvLens to your pull request workflow and surface findings directly as PR annotations via SARIF:
+
+```yaml
+name: EnvLens Check
+on: [pull_request]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  envlens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate config contract
+        id: envlens
+        continue-on-error: true
+        uses: pandusatrianura/EnvLens@v0.1.0
+        with:
+          command: "check --contract envlens.yaml --source .env.example --source docker-compose.yml --format sarif"
+          sarif-file: "envlens.sarif"
+
+      - name: Upload SARIF report
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: envlens.sarif
+
+      - name: Fail if violations found
+        if: steps.envlens.outcome == 'failure'
+        run: exit 1
+```
+
+## Pre-commit Hook
+
+Add to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/pandusatrianura/EnvLens
+    rev: v0.1.0
+    hooks:
+      - id: envlens-check
+        args: [--contract, envlens.yaml, --source, .env.example]
+      - id: envlens-diff
+        args: [.env.example, docker-compose.yml]
 ```
 
 ## Example `envlens.yaml`
@@ -65,3 +132,7 @@ vars:
 ## Contributing a Provider
 
 Want to add AWS SSM, Infisical, Doppler, Vault, or TOML support? See [Add a New Provider in 15 Minutes](docs/add-a-provider.md).
+
+## License
+
+Released under the [MIT License](LICENSE).

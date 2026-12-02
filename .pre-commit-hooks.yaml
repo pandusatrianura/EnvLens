@@ -1,0 +1,15 @@
+- id: envlens-check
+  name: EnvLens contract check
+  description: Validate environment configuration sources against envlens.yaml
+  entry: envlens check
+  language: golang
+  pass_filenames: false
+  files: (^envlens\.ya?ml$|^\.env.*|.*compose.*\.ya?ml$|.*values.*\.ya?ml$)
+
+- id: envlens-diff
+  name: EnvLens cross-source diff
+  description: Detect key or redacted value drift between two configuration sources
+  entry: envlens diff
+  language: golang
+  pass_filenames: false
+  files: (^\.env.*|.*compose.*\.ya?ml$|.*values.*\.ya?ml$)
