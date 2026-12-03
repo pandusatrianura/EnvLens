@@ -85,6 +85,12 @@ func TestParseSourceRef_ShouldParseExplicitSchemesAndAutoDetectFiles(t *testing.
 			wantLocation: "wrangler.toml",
 		},
 		{
+			name:         "should auto-detect tfvars filename",
+			raw:          "terraform.tfvars",
+			wantScheme:   "tfvars",
+			wantLocation: "terraform.tfvars",
+		},
+		{
 			name:    "should reject unrecognized filename without explicit scheme",
 			raw:     "config.ini",
 			wantErr: true,

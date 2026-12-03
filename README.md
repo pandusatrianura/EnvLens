@@ -131,6 +131,7 @@ vars:
 | `compose` | `docker-compose.yml`, `compose://docker-compose.yml#api` | Supports `environment` (list/map), `env_file` resolution, and optional `#service` filter |
 | `helm` | `values.yaml`, `helm://values.yaml#app.env`, `helm://configmap.yaml` | Extracts `env`/`secrets`/K8s `ConfigMap`/`Secret`, optional `#dot.path` |
 | `toml` | `wrangler.toml`, `toml://pyproject.toml#tool.envlens.vars` | Extracts `[vars]`/`[env]`/`[secrets]`/`[config]`, flat scalars, or `#dot.path` |
+| `tfvars` | `terraform.tfvars`, `tfvars://prod.tfvars` | Parses Terraform `.tfvars` scalars (`string`, number, `bool`) with line tracking |
 | `env` | `env://`, `env://?prefix=APP_` | Reads runtime OS environment variables with optional prefix filtering |
 | `gh` | `gh://owner/repo`, `gh://owner/repo?variables_only=true#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (use `variables_only=true` when token lacks `Secrets: read`) |
 

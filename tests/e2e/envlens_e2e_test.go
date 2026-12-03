@@ -95,13 +95,14 @@ services:
 	assert.Contains(t, outSARIF, "ENVLENS101")
 	assert.NotContains(t, outSARIF, "pass@localhost")
 
-	// Act & Assert 4: providers lists all 6 built-in adapters
+	// Act & Assert 4: providers lists all 7 built-in adapters
 	outProviders, _, codeProv := runCLI(t, bin, dir, "providers")
 	assert.Equal(t, 0, codeProv)
 	assert.Contains(t, outProviders, "dotenv")
 	assert.Contains(t, outProviders, "compose")
 	assert.Contains(t, outProviders, "helm")
 	assert.Contains(t, outProviders, "toml")
+	assert.Contains(t, outProviders, "tfvars")
 	assert.Contains(t, outProviders, "env")
 	assert.Contains(t, outProviders, "gh")
 }
@@ -180,4 +181,16 @@ DATABASE_URL = "postgres://localhost:5432/app"
 	tomlOut, _, tomlCode := runCLI(t, bin, dir, "check", "--source", "wrangler.toml")
 	assert.Equal(t, 0, tomlCode)
 	assert.Contains(t, tomlOut, "OK (check)")
+
+	// Arrange 4: terraform.tfvars validation
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "terraform.tfvars"), []byte(`
+# Terraform env config
+PORT = 9000
+DATABASE_URL = "postgres://localhost:5432/app"
+`), 0o600))
+
+	// Act 4
+	tfvarsOut, _, tfvarsCode := runCLI(t, bin, dir, "check", "--source", "terraform.tfvars")
+	assert.Equal(t, 0, tfvarsCode)
+	assert.Contains(t, tfvarsOut, "OK (check)")
 }
