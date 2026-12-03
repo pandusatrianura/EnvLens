@@ -95,7 +95,7 @@ services:
 	assert.Contains(t, outSARIF, "ENVLENS101")
 	assert.NotContains(t, outSARIF, "pass@localhost")
 
-	// Act & Assert 4: providers lists all 7 built-in adapters
+	// Act & Assert 4: providers lists all 8 built-in adapters
 	outProviders, _, codeProv := runCLI(t, bin, dir, "providers")
 	assert.Equal(t, 0, codeProv)
 	assert.Contains(t, outProviders, "dotenv")
@@ -105,6 +105,7 @@ services:
 	assert.Contains(t, outProviders, "tfvars")
 	assert.Contains(t, outProviders, "env")
 	assert.Contains(t, outProviders, "gh")
+	assert.Contains(t, outProviders, "doppler")
 }
 
 func TestE2E_ShouldSupportContractSourcesComposeEnvFileAndProcessEnv(t *testing.T) {

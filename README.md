@@ -134,6 +134,7 @@ vars:
 | `tfvars` | `terraform.tfvars`, `tfvars://prod.tfvars` | Parses Terraform `.tfvars` scalars (`string`, number, `bool`) with line tracking |
 | `env` | `env://`, `env://?prefix=APP_` | Reads runtime OS environment variables with optional prefix filtering |
 | `gh` | `gh://owner/repo`, `gh://owner/repo?variables_only=true#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (use `variables_only=true` when token lacks `Secrets: read`) |
+| `doppler` | `doppler://my-project/prd` | Reads config keys from Doppler REST API via `DOPPLER_TOKEN` |
 
 ## Contributing a Provider
 

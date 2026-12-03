@@ -11,6 +11,7 @@ import (
 	"github.com/pandusatrianura/envlens/internal/cli"
 	"github.com/pandusatrianura/envlens/internal/features/provider"
 	"github.com/pandusatrianura/envlens/internal/features/provider/compose"
+	"github.com/pandusatrianura/envlens/internal/features/provider/doppler"
 	"github.com/pandusatrianura/envlens/internal/features/provider/dotenv"
 	"github.com/pandusatrianura/envlens/internal/features/provider/env"
 	"github.com/pandusatrianura/envlens/internal/features/provider/github"
@@ -75,6 +76,7 @@ func buildRegistry(reader provider.FileReader) (*provider.Registry, error) {
 		tfvars.NewAdapter(reader),
 		env.NewAdapter(nil),
 		github.NewAdapter(),
+		doppler.NewAdapter(),
 	}
 	for _, a := range adapters {
 		if err := reg.Register(a); err != nil {
