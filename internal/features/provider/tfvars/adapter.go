@@ -293,9 +293,10 @@ func (s *scanner) skipComposite(openCh byte) error {
 			}
 			continue
 		}
-		if ch == openCh {
+		switch ch {
+		case openCh:
 			depth++
-		} else if ch == closeCh {
+		case closeCh:
 			depth--
 			if depth == 0 {
 				s.advance()
