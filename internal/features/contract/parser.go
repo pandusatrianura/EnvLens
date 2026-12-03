@@ -86,6 +86,10 @@ func normalizeAndValidate(c *Contract) error {
 		c.Sources[i] = trimmed
 	}
 
+	if err := validateDiffConfig(c.Diff); err != nil {
+		return err
+	}
+
 	for key, rule := range c.Vars {
 		if strings.TrimSpace(key) == "" {
 			return &ParseError{
@@ -100,6 +104,47 @@ func normalizeAndValidate(c *Contract) error {
 			return err
 		}
 		c.Vars[key] = normalized
+	}
+
+	return nil
+}
+
+func validateDiffConfig(cfg *DiffConfig) error {
+	if cfg == nil {
+		return nil
+	}
+
+	for i, key := range cfg.Ignore {
+		trimmed := strings.TrimSpace(key)
+		if trimmed == "" {
+			return &ParseError{
+				Field:   "diff.ignore",
+				Message: "ignore key cannot be empty",
+				Err:     ErrInvalidContract,
+			}
+		}
+		cfg.Ignore[i] = trimmed
+	}
+
+	for src, keys := range cfg.IgnoreBySource {
+		if strings.TrimSpace(src) == "" {
+			return &ParseError{
+				Field:   "diff.ignore_by_source",
+				Message: "source name cannot be empty",
+				Err:     ErrInvalidContract,
+			}
+		}
+		for i, key := range keys {
+			trimmed := strings.TrimSpace(key)
+			if trimmed == "" {
+				return &ParseError{
+					Field:   "diff.ignore_by_source." + src,
+					Message: "ignore key cannot be empty",
+					Err:     ErrInvalidContract,
+				}
+			}
+			keys[i] = trimmed
+		}
 	}
 
 	return nil

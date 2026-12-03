@@ -1,5 +1,10 @@
 # EnvLens
 
+[![CI](https://github.com/pandusatrianura/EnvLens/actions/workflows/ci.yml/badge.svg)](https://github.com/pandusatrianura/EnvLens/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/pandusatrianura/EnvLens)](https://github.com/pandusatrianura/EnvLens/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/pandusatrianura/EnvLens)](go.mod)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Schema contract validation & cross-source drift detection for `.env`, Docker Compose, Helm/Kubernetes, TOML, Terraform `.tfvars`, runtime OS env, GitHub Actions, Doppler, and Infisical.**
 
 EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a single typed contract (`envlens.yaml`) and compares keys across your local files, containers, charts, and remote CI/secret stores—without ever printing secret values.
@@ -45,6 +50,14 @@ go install github.com/pandusatrianura/envlens/cmd/envlens@latest
 
 Download the single static binary for Linux, macOS, or Windows (`amd64` / `arm64`) from [GitHub Releases](https://github.com/pandusatrianura/EnvLens/releases).
 
+### Docker
+
+Run the multi-arch (`linux/amd64`, `linux/arm64`) non-root distroless image from GitHub Container Registry:
+
+```bash
+docker run --rm -v "$PWD:/work" ghcr.io/pandusatrianura/envlens:latest check --contract examples/envlens.yaml
+```
+
 ### Build from Source
 
 ```bash
@@ -66,11 +79,42 @@ envlens diff
 # Detect drift between two explicit sources
 envlens diff examples/.env.example examples/docker-compose.yml
 
+# Exclude runtime-specific keys from drift comparison
+envlens diff --ignore-keys POSTGRES_PASSWORD,CLOUDFLARE_ACCOUNT_ID
+
 # Generate a starter envlens.yaml from .env.example (types inferred, values never copied)
 envlens init --from .env.example --out envlens.yaml
 
 # Emit SARIF for GitHub Pull Request annotations
 envlens check --contract examples/envlens.yaml --format sarif > envlens.sarif
+```
+
+Sample output (`envlens check` & `envlens diff` never print secret values):
+
+```text
+$ envlens check --contract examples/envlens.yaml
+OK (check): 0 issues across examples/.env.example, examples/docker-compose.yml, examples/wrangler.toml
+
+$ envlens diff --contract examples/envlens.yaml
+OK (diff): 0 issues across examples/.env.example, examples/docker-compose.yml, examples/wrangler.toml
+```
+
+### Shell Autocompletion
+
+Generate completion scripts for your shell:
+
+```bash
+# Bash (Linux / macOS)
+envlens completion bash > /usr/local/etc/bash_completion.d/envlens
+
+# Zsh
+envlens completion zsh > "${fpath[1]}/_envlens"
+
+# Fish
+envlens completion fish > ~/.config/fish/completions/envlens.fish
+
+# PowerShell
+envlens completion powershell | Out-String | Invoke-Expression
 ```
 
 ## GitHub Actions Integration
@@ -133,6 +177,12 @@ strict: true
 sources:
   - .env.example
   - docker-compose.yml
+diff:
+  ignore:
+    - DEBUG
+  ignore_by_source:
+    docker-compose.yml:
+      - POSTGRES_PASSWORD
 vars:
   PORT:
     type: int

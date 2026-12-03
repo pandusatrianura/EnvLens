@@ -244,4 +244,11 @@ PORT = 8080
 	assert.Equal(t, 1, driftCode)
 	assert.Contains(t, driftOut, "LOG_LEVEL")
 	assert.Contains(t, driftOut, "ENVLENS101")
+
+	// Act 3: ignore missing LOG_LEVEL via --ignore-keys
+	ignoredOut, ignoredErr, ignoredCode := runCLI(t, bin, dir, "diff", "--contract", "envlens.yaml", "--ignore-keys", "LOG_LEVEL")
+
+	// Assert 3
+	assert.Equal(t, 0, ignoredCode, "stderr: %s", ignoredErr)
+	assert.Contains(t, ignoredOut, "OK (diff)")
 }

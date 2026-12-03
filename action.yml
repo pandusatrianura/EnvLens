@@ -14,7 +14,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: "Optional release tag to download (e.g. 'v0.1.0' or 'latest'); defaults to the action ref"
+    description: "Optional release tag to download (e.g. 'v0.4.0' or 'latest'); defaults to the action ref"
     required: false
     default: ""
 
@@ -132,7 +132,22 @@ runs:
         BIN_PATH: ${{ steps.download.outputs.bin_path || steps.build.outputs.bin_path }}
       run: |
         set -euo pipefail
-        read -r -a cmd_args <<< "$INPUT_COMMAND"
+        cmd_args=()
+        py_bin=""
+        if command -v python3 >/dev/null 2>&1; then
+          py_bin="python3"
+        elif command -v python >/dev/null 2>&1; then
+          py_bin="python"
+        fi
+
+        if [ -n "$py_bin" ]; then
+          while IFS= read -r -d '' arg; do
+            cmd_args+=("$arg")
+          done < <("$py_bin" -c 'import shlex, sys; [sys.stdout.buffer.write(a.encode("utf-8") + b"\0") for a in shlex.split(sys.argv[1])]' "$INPUT_COMMAND")
+        else
+          read -r -a cmd_args <<< "$INPUT_COMMAND"
+        fi
+
         if [ "${#cmd_args[@]}" -eq 0 ]; then
           echo "error: command input cannot be empty" >&2
           exit 2

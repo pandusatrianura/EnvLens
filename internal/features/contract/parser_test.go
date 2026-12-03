@@ -136,6 +136,33 @@ vars:
 `,
 			wantErr: contract.ErrInvalidContract,
 		},
+		{
+			name: "should fail on empty diff ignore key",
+			yamlInput: `
+version: 1
+diff:
+  ignore:
+    - "   "
+vars:
+  PORT:
+    type: int
+`,
+			wantErr: contract.ErrInvalidContract,
+		},
+		{
+			name: "should fail on empty diff ignore_by_source key",
+			yamlInput: `
+version: 1
+diff:
+  ignore_by_source:
+    docker-compose.yml:
+      - ""
+vars:
+  PORT:
+    type: int
+`,
+			wantErr: contract.ErrInvalidContract,
+		},
 	}
 
 	for _, tt := range tests {
@@ -148,4 +175,32 @@ vars:
 			assert.True(t, errors.Is(err, tt.wantErr), "got error: %v", err)
 		})
 	}
+}
+
+func TestParse_ShouldParseDiffIgnoreConfiguration(t *testing.T) {
+	// Arrange
+	yamlInput := `
+version: 1
+sources:
+  - .env.example
+  - docker-compose.yml
+diff:
+  ignore:
+    - " DEBUG "
+  ignore_by_source:
+    docker-compose.yml:
+      - " POSTGRES_PASSWORD "
+vars:
+  PORT:
+    type: int
+`
+
+	// Act
+	c, err := contract.Parse(strings.NewReader(yamlInput))
+
+	// Assert
+	require.NoError(t, err)
+	require.NotNil(t, c.Diff)
+	assert.Equal(t, []string{"DEBUG"}, c.Diff.Ignore)
+	assert.Equal(t, []string{"POSTGRES_PASSWORD"}, c.Diff.IgnoreBySource["docker-compose.yml"])
 }

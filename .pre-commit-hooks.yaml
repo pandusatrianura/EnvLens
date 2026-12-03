@@ -4,12 +4,12 @@
   entry: envlens check
   language: golang
   pass_filenames: false
-  files: (^envlens\.ya?ml$|^\.env.*|.*compose.*\.ya?ml$|.*values.*\.ya?ml$)
+  files: (^envlens\.ya?ml$|^\.env.*|.*compose.*\.ya?ml$|.*values.*\.ya?ml$|.*\.toml$|.*\.tfvars$)
 
 - id: envlens-diff
   name: EnvLens cross-source diff
-  description: Detect key or redacted value drift between two configuration sources
+  description: Detect key or redacted value drift between configuration sources
   entry: envlens diff
   language: golang
   pass_filenames: false
-  files: (^\.env.*|.*compose.*\.ya?ml$|.*values.*\.ya?ml$)
+  files: (^envlens\.ya?ml$|^\.env.*|.*compose.*\.ya?ml$|.*values.*\.ya?ml$|.*\.toml$|.*\.tfvars$)

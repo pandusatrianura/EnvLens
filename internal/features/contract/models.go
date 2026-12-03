@@ -97,11 +97,18 @@ func (s SecretValue) Inspect(fn func(raw string)) {
 	}
 }
 
+// DiffConfig configures optional cross-source diff key exclusions.
+type DiffConfig struct {
+	Ignore         []string            `yaml:"ignore,omitempty"`
+	IgnoreBySource map[string][]string `yaml:"ignore_by_source,omitempty"`
+}
+
 // Contract defines the schema rules for environment variables in a project.
 type Contract struct {
 	Version int             `yaml:"version"`
 	Strict  bool            `yaml:"strict"`
 	Sources []string        `yaml:"sources"`
+	Diff    *DiffConfig     `yaml:"diff,omitempty"`
 	Vars    map[string]Rule `yaml:"vars"`
 }
 

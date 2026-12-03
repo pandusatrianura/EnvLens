@@ -4,7 +4,7 @@ Thank you for your interest in contributing to **EnvLens**!
 
 ## Prerequisites
 
-- **Go 1.26+** (`go version`)
+- **Go 1.24+** (`go version`; CI and releases build with Go `1.26.x`)
 - Optional local linters: `golangci-lint` (v2) and `govulncheck`
 
 ## Quick Development Workflow

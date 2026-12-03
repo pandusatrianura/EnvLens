@@ -3,6 +3,7 @@ package diff
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/pandusatrianura/envlens/internal/features/contract"
 )
@@ -47,6 +48,7 @@ type Option func(*config)
 type config struct {
 	keysOnly     bool
 	strictValues bool
+	ignoreKeys   map[string]struct{}
 }
 
 // WithKeysOnly disables value fingerprint comparison and reports only missing keys.
@@ -63,19 +65,43 @@ func WithStrictValues(enabled bool) Option {
 	}
 }
 
+// WithIgnoreKeys excludes the given variable keys from drift detection.
+func WithIgnoreKeys(keys []string) Option {
+	return func(c *config) {
+		if len(keys) == 0 {
+			return
+		}
+		if c.ignoreKeys == nil {
+			c.ignoreKeys = make(map[string]struct{}, len(keys))
+		}
+		for _, k := range keys {
+			trimmed := strings.TrimSpace(k)
+			if trimmed != "" {
+				c.ignoreKeys[trimmed] = struct{}{}
+			}
+		}
+	}
+}
+
 // Compare diffs two SourceSnapshots deterministically without exposing raw secret values.
 func Compare(left, right contract.SourceSnapshot, opts ...Option) Result {
 	cfg := config{}
 	for _, opt := range opts {
-		opt(&cfg)
+		if opt != nil {
+			opt(&cfg)
+		}
 	}
 
 	keySet := make(map[string]struct{}, len(left.Vars)+len(right.Vars))
 	for k := range left.Vars {
-		keySet[k] = struct{}{}
+		if _, ignored := cfg.ignoreKeys[k]; !ignored {
+			keySet[k] = struct{}{}
+		}
 	}
 	for k := range right.Vars {
-		keySet[k] = struct{}{}
+		if _, ignored := cfg.ignoreKeys[k]; !ignored {
+			keySet[k] = struct{}{}
+		}
 	}
 
 	keys := make([]string, 0, len(keySet))

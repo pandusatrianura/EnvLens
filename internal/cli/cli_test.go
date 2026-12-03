@@ -220,6 +220,61 @@ func TestCLI_DiffShouldFailWhenGivenInvalidArgumentCount(t *testing.T) {
 	}
 }
 
+func TestCLI_DiffShouldRespectIgnoreKeysFlagAndContractDiffIgnore(t *testing.T) {
+	// Arrange 1: explicit 2-arg diff with --ignore-keys flag (no envlens.yaml needed)
+	filesFlag := map[string][]byte{
+		".env.example":       []byte("PORT=8080\nDATABASE_URL=postgres://localhost/db\n"),
+		"docker-compose.yml": []byte("services:\n  api:\n    environment:\n      PORT: \"8080\"\n      POSTGRES_PASSWORD: dev\n"),
+	}
+	deps1, stdout1, _, _ := newTestDeps(t, filesFlag)
+
+	// Act 1
+	code1 := cli.Execute(context.Background(), []string{
+		"diff", ".env.example", "docker-compose.yml", "--ignore-keys", "DATABASE_URL,POSTGRES_PASSWORD",
+	}, deps1)
+
+	// Assert 1
+	assert.Equal(t, report.ExitOK, code1)
+	assert.Contains(t, stdout1.String(), "OK (diff)")
+
+	// Arrange 2: zero-arg contract diff with diff.ignore + diff.ignore_by_source
+	filesContract := map[string][]byte{
+		"envlens.yaml": []byte(`version: 1
+sources:
+  - .env.example
+  - docker-compose.yml
+  - .env.staging
+diff:
+  ignore:
+    - GLOBAL_DEBUG
+  ignore_by_source:
+    docker-compose.yml:
+      - POSTGRES_PASSWORD
+    .env.staging:
+      - STAGING_ONLY
+vars:
+  PORT:
+    type: int
+`),
+		".env.example": []byte("PORT=8080\nGLOBAL_DEBUG=true\n"),
+		"docker-compose.yml": []byte(`services:
+  api:
+    environment:
+      PORT: "8080"
+      POSTGRES_PASSWORD: dev
+`),
+		".env.staging": []byte("PORT=8080\nSTAGING_ONLY=1\n"),
+	}
+	deps2, stdout2, stderr2, _ := newTestDeps(t, filesContract)
+
+	// Act 2
+	code2 := cli.Execute(context.Background(), []string{"diff"}, deps2)
+
+	// Assert 2
+	assert.Equal(t, report.ExitOK, code2, "stderr: %s", stderr2.String())
+	assert.Contains(t, stdout2.String(), "OK (diff)")
+}
+
 func TestCLI_InitShouldGenerateContractWithoutLeakingValues(t *testing.T) {
 	// Arrange
 	sampleValue := "fixture-do-not-copy-value"
@@ -253,4 +308,30 @@ func TestCLI_ProvidersShouldListRegisteredAdapters(t *testing.T) {
 	assert.Equal(t, report.ExitOK, code)
 	assert.Contains(t, stdout.String(), "compose")
 	assert.Contains(t, stdout.String(), "dotenv")
+}
+
+func TestCLI_CompletionShouldGenerateShellScripts(t *testing.T) {
+	shells := []struct {
+		shell string
+		want  string
+	}{
+		{shell: "bash", want: "__start_envlens"},
+		{shell: "zsh", want: "#compdef envlens"},
+		{shell: "fish", want: "complete -c envlens"},
+		{shell: "powershell", want: "Register-ArgumentCompleter"},
+	}
+
+	for _, tc := range shells {
+		t.Run(tc.shell, func(t *testing.T) {
+			// Arrange
+			deps, stdout, stderr, _ := newTestDeps(t, map[string][]byte{})
+
+			// Act
+			code := cli.Execute(context.Background(), []string{"completion", tc.shell}, deps)
+
+			// Assert
+			assert.Equal(t, report.ExitOK, code, "stderr: %s", stderr.String())
+			assert.Contains(t, stdout.String(), tc.want)
+		})
+	}
 }

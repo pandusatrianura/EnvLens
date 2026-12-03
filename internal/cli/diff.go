@@ -19,6 +19,7 @@ func newDiffCommand(deps Dependencies) *cobra.Command {
 		keysOnly     bool
 		strictValues bool
 		failOnWarn   bool
+		ignoreKeys   []string
 	)
 
 	cmd := &cobra.Command{
@@ -40,7 +41,8 @@ func newDiffCommand(deps Dependencies) *cobra.Command {
 				return err
 			}
 
-			targetSources, err := resolveDiffSources(ctx, deps, contractPath, args)
+			contractChanged := cmd.Flags().Changed("contract")
+			targetSources, diffCfg, err := resolveDiffConfig(ctx, deps, contractPath, args, contractChanged)
 			if err != nil {
 				deps.Logger.Error("failed to resolve diff sources",
 					"correlationId", corrID,
@@ -57,7 +59,7 @@ func newDiffCommand(deps Dependencies) *cobra.Command {
 				"sources", targetSources,
 			)
 
-			allFindings, err := compareDiffSources(ctx, deps, targetSources, keysOnly, strictValues)
+			allFindings, err := compareDiffSources(ctx, deps, targetSources, diffCfg, ignoreKeys, keysOnly, strictValues)
 			if err != nil {
 				deps.Logger.Error("cross-source diff failed",
 					"correlationId", corrID,
@@ -100,35 +102,48 @@ func newDiffCommand(deps Dependencies) *cobra.Command {
 	cmd.Flags().BoolVar(&keysOnly, "keys-only", false, "Compare key presence only without comparing value fingerprints")
 	cmd.Flags().BoolVar(&strictValues, "strict-values", false, "Treat value differences as errors instead of warnings")
 	cmd.Flags().BoolVar(&failOnWarn, "fail-on-warn", false, "Exit with code 1 when warnings are present")
+	cmd.Flags().StringSliceVar(&ignoreKeys, "ignore-keys", nil, "Comma-separated variable keys to exclude from diff comparison")
 	return cmd
 }
 
-func resolveDiffSources(ctx context.Context, deps Dependencies, contractPath string, args []string) ([]string, error) {
-	if len(args) == 2 {
-		return args, nil
+func resolveDiffConfig(
+	ctx context.Context,
+	deps Dependencies,
+	contractPath string,
+	args []string,
+	contractChanged bool,
+) ([]string, *contract.DiffConfig, error) {
+	if len(args) == 2 && !contractChanged {
+		return args, nil, nil
 	}
 
 	rawContract, err := deps.FileReader.ReadFile(ctx, contractPath)
 	if err != nil {
-		return nil, fmt.Errorf("reading contract %s: %w", contractPath, err)
+		return nil, nil, fmt.Errorf("reading contract %s: %w", contractPath, err)
 	}
 
 	schema, err := contract.ParseBytes(rawContract)
 	if err != nil {
-		return nil, fmt.Errorf("parsing contract %s: %w", contractPath, err)
+		return nil, nil, fmt.Errorf("parsing contract %s: %w", contractPath, err)
+	}
+
+	if len(args) == 2 {
+		return args, schema.Diff, nil
 	}
 
 	if len(schema.Sources) < 2 {
-		return nil, fmt.Errorf("contract %s requires at least 2 sources for diff, found %d", contractPath, len(schema.Sources))
+		return nil, nil, fmt.Errorf("contract %s requires at least 2 sources for diff, found %d", contractPath, len(schema.Sources))
 	}
 
-	return schema.Sources, nil
+	return schema.Sources, schema.Diff, nil
 }
 
 func compareDiffSources(
 	ctx context.Context,
 	deps Dependencies,
 	targetSources []string,
+	diffCfg *contract.DiffConfig,
+	cliIgnoreKeys []string,
 	keysOnly bool,
 	strictValues bool,
 ) ([]contract.Finding, error) {
@@ -143,11 +158,25 @@ func compareDiffSources(
 
 	allFindings := make([]contract.Finding, 0)
 	for i := 1; i < len(snapshots); i++ {
+		pairIgnore := mergeIgnoreKeys(cliIgnoreKeys, diffCfg, targetSources[0], targetSources[i])
 		res := diff.Compare(snapshots[0], snapshots[i],
 			diff.WithKeysOnly(keysOnly),
 			diff.WithStrictValues(strictValues),
+			diff.WithIgnoreKeys(pairIgnore),
 		)
 		allFindings = append(allFindings, res.ToFindings()...)
 	}
 	return allFindings, nil
+}
+
+func mergeIgnoreKeys(cliIgnore []string, diffCfg *contract.DiffConfig, leftSource, rightSource string) []string {
+	merged := make([]string, 0, len(cliIgnore))
+	merged = append(merged, cliIgnore...)
+	if diffCfg == nil {
+		return merged
+	}
+	merged = append(merged, diffCfg.Ignore...)
+	merged = append(merged, diffCfg.IgnoreBySource[leftSource]...)
+	merged = append(merged, diffCfg.IgnoreBySource[rightSource]...)
+	return merged
 }

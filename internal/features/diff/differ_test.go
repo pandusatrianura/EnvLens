@@ -83,3 +83,33 @@ func TestCompare_ShouldRespectKeysOnlyAndStrictValuesOptions(t *testing.T) {
 	require.Len(t, findings, 1)
 	assert.Equal(t, contract.SeverityError, findings[0].Severity)
 }
+
+func TestCompare_ShouldExcludeKeysPassedToWithIgnoreKeys(t *testing.T) {
+	// Arrange
+	left := contract.SourceSnapshot{
+		Source: ".env.example",
+		Vars: map[string]contract.VarEntry{
+			"PORT":              {Key: "PORT", Value: contract.NewSecretValue("8080"), HasValue: true},
+			"POSTGRES_PASSWORD": {Key: "POSTGRES_PASSWORD", Value: contract.NewSecretValue("local-dev"), HasValue: true},
+			"APP_ENV":           {Key: "APP_ENV", Value: contract.NewSecretValue("dev"), HasValue: true},
+		},
+	}
+	right := contract.SourceSnapshot{
+		Source: "wrangler.toml",
+		Vars: map[string]contract.VarEntry{
+			"PORT":                  {Key: "PORT", Value: contract.NewSecretValue("8080"), HasValue: true},
+			"CLOUDFLARE_ACCOUNT_ID": {Key: "CLOUDFLARE_ACCOUNT_ID", Value: contract.NewSecretValue("acct"), HasValue: true},
+			"APP_ENV":               {Key: "APP_ENV", Value: contract.NewSecretValue("staging"), HasValue: true},
+		},
+	}
+
+	// Act
+	res := diff.Compare(left, right,
+		diff.WithIgnoreKeys([]string{" POSTGRES_PASSWORD ", "", "CLOUDFLARE_ACCOUNT_ID"}),
+	)
+
+	// Assert
+	require.Len(t, res.Items, 1)
+	assert.Equal(t, "APP_ENV", res.Items[0].Key)
+	assert.Equal(t, diff.KindValueChanged, res.Items[0].Kind)
+}
