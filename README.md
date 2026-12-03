@@ -1,13 +1,13 @@
 # EnvLens
 
-**Schema contract validation & cross-source drift detection for `.env`, Docker Compose, Helm/Kubernetes, and GitHub Actions.**
+**Schema contract validation & cross-source drift detection for `.env`, Docker Compose, Helm/Kubernetes, TOML, Terraform `.tfvars`, runtime OS env, GitHub Actions, Doppler, and Infisical.**
 
-EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a single typed contract (`envlens.yaml`) and compares keys across your local files, containers, charts, and remote CI environments—without ever printing secret values.
+EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a single typed contract (`envlens.yaml`) and compares keys across your local files, containers, charts, and remote CI/secret stores—without ever printing secret values.
 
 ## Why EnvLens?
 
 - **Schema Contract (`envlens.yaml`):** Validate `int`, `float`, `bool`, `url`, `enum`, `regex`, `required`, `deprecated`, and `strict` mode.
-- **Cross-Source Drift (`envlens diff`):** Catch missing keys or redacted value drift between `.env.example`, `docker-compose.yml`, Helm `values.yaml`, and GitHub Actions Variables/Secrets.
+- **Cross-Source Drift (`envlens diff`):** Catch missing keys or redacted value drift between `.env.example`, `docker-compose.yml`, Helm `values.yaml`, `wrangler.toml`, `terraform.tfvars`, and remote providers.
 - **Redacted by Default:** All concrete values are wrapped in `SecretValue`—neither terminal logs, JSON reports, nor SARIF annotations expose raw secrets.
 - **CI-Native Output:** Supports `terminal`, `json`, and `sarif` (v2.1.0 for GitHub PR annotations) with standard exit codes (`0` clean, `1` violations/drift, `2` config/runtime error).
 
@@ -18,6 +18,8 @@ EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a sing
 ```bash
 go install github.com/pandusatrianura/envlens/cmd/envlens@latest
 ```
+
+> **Note:** Use lowercase `envlens` in the Go module path (`github.com/pandusatrianura/envlens/cmd/envlens@latest`), matching `go.mod` rather than the capitalized GitHub repository name (`EnvLens`).
 
 ### Pre-built Binaries
 
@@ -32,17 +34,17 @@ CGO_ENABLED=0 go build -o envlens ./cmd/envlens
 ## Quickstart
 
 ```bash
+# Try the included examples in 10 seconds
+envlens check --contract examples/envlens.yaml
+
+# Detect drift between two sources
+envlens diff examples/.env.example examples/docker-compose.yml
+
 # Generate a starter envlens.yaml from .env.example (types inferred, values never copied)
 envlens init --from .env.example --out envlens.yaml
 
-# Validate .env and docker-compose.yml against envlens.yaml
-envlens check --contract envlens.yaml --source .env --source docker-compose.yml
-
-# Detect drift between two sources
-envlens diff .env.example docker-compose.yml
-
 # Emit SARIF for GitHub Pull Request annotations
-envlens check --source .env.example --format sarif > envlens.sarif
+envlens check --contract examples/envlens.yaml --format sarif > envlens.sarif
 ```
 
 ## GitHub Actions Integration
@@ -66,7 +68,7 @@ jobs:
       - name: Validate config contract
         id: envlens
         continue-on-error: true
-        uses: pandusatrianura/EnvLens@v0.1.0
+        uses: pandusatrianura/EnvLens@v0.3.0
         with:
           command: "check --contract envlens.yaml --source .env.example --source docker-compose.yml --format sarif"
           sarif-file: "envlens.sarif"
@@ -89,7 +91,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/pandusatrianura/EnvLens
-    rev: v0.1.0
+    rev: v0.3.0
     hooks:
       - id: envlens-check
         args: [--contract, envlens.yaml, --source, .env.example]
@@ -137,9 +139,13 @@ vars:
 | `doppler` | `doppler://my-project/prd` | Reads config keys from Doppler REST API via `DOPPLER_TOKEN` |
 | `infisical` | `infisical://proj-id/prod#backend` | Reads secret keys from Infisical REST API via `INFISICAL_TOKEN` (supports `INFISICAL_API_URL`) |
 
-## Contributing a Provider
+## Contributing
 
-Want to add AWS SSM, Infisical, Doppler, Terraform `tfvars`, or TOML support? See [Add a New Provider in 15 Minutes](docs/add-a-provider.md) and our [Good First Issues](docs/good-first-issues.md).
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), [Add a New Provider in 15 Minutes](docs/add-a-provider.md), and our open [Good First Issues](docs/good-first-issues.md) (such as AWS SSM, GCP Secret Manager, Azure Key Vault, HashiCorp Vault, or 1Password CLI).
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for our secret redaction guarantees and vulnerability reporting process.
 
 ## License
 

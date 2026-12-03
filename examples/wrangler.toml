@@ -1,0 +1,8 @@
+name = "envlens-example-worker"
+compatibility_date = "2026-01-01"
+
+[vars]
+PORT = 8080
+APP_ENV = "development"
+DATABASE_URL = "postgres://localhost:5432/envlens_dev"
+LOG_LEVEL = "info"

@@ -1,0 +1,23 @@
+version: 1
+strict: true
+sources:
+  - examples/.env.example
+  - examples/docker-compose.yml
+  - examples/wrangler.toml
+vars:
+  PORT:
+    type: int
+    required: true
+    description: HTTP server listen port
+  APP_ENV:
+    type: enum
+    required: true
+    values: [development, staging, production]
+  DATABASE_URL:
+    type: url
+    required: true
+    regex: '^postgres(ql)?://'
+  LOG_LEVEL:
+    type: enum
+    required: true
+    values: [debug, info, warn, error]

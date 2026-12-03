@@ -1,35 +1,12 @@
 # Good First Issues — New Provider Adapters
 
-New providers are intentionally isolated behind `provider.Adapter` so contributors can build and test them without modifying the core validator, diff engine, or SARIF formatter. See [Add a New Provider in 15 Minutes](add-a-provider.md) before opening a PR.
+New providers are intentionally isolated behind `provider.Adapter` so contributors can build and test them without modifying the core validator, diff engine, or SARIF formatter. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [Add a New Provider in 15 Minutes](add-a-provider.md) before opening a PR.
+
+> **Shipped adapters:** `dotenv://`, `compose://`, `helm://`, `env://`, `gh://`, `toml://` (#1), `tfvars://` (#2), `doppler://` (#4), and `infisical://` (#5) are already implemented.
 
 ---
 
-## 1. `feat(provider): add TOML config adapter (toml://)`
-
-- **Summary:** Extract environment/config keys from `.toml` files (`wrangler.toml`, `pyproject.toml`, `fly.toml`, `config.toml`).
-- **Implementation Notes:**
-  - Create `internal/features/provider/toml/adapter.go` (`Name()` returns `"toml"`).
-  - Read files through `provider.FileReader` (`MemoryFileReader` in unit tests).
-  - Support `#dot.path` selector via `ref.Selector` (e.g. `toml://wrangler.toml#vars`).
-  - Wrap concrete values with `contract.NewSecretValue(...)` (`HasValue: true`).
-  - Register in `cmd/envlens/main.go` (`buildRegistry`) and optionally auto-detect `*.toml` in `internal/features/provider/provider.go`.
-- **Acceptance Criteria:** Unit tests with `MemoryFileReader`, secret redaction preserved, `go test -race ./...` and `go vet ./...` pass.
-
----
-
-## 2. `feat(provider): add Terraform tfvars adapter (tfvars://)`
-
-- **Summary:** Extract variable assignments from `*.tfvars` files.
-- **Implementation Notes:**
-  - Create `internal/features/provider/tfvars/adapter.go` (`Name()` returns `"tfvars"`).
-  - Read files through `provider.FileReader`.
-  - Parse `key = "value"`, numbers, and booleans while skipping `#`, `//`, and `/* ... */` comments and tracking 1-based line numbers for SARIF.
-  - Wrap values with `contract.NewSecretValue(...)` and register in `cmd/envlens/main.go`.
-- **Acceptance Criteria:** Unit tests with `MemoryFileReader`, accurate line numbers, `go test -race ./...` and `go vet ./...` pass.
-
----
-
-## 3. `feat(provider): add AWS SSM Parameter Store adapter (ssm://)`
+## 1. `feat(provider): add AWS SSM Parameter Store adapter (ssm://)` *(Issue #3 — Open)*
 
 - **Summary:** Fetch parameter keys from AWS Systems Manager Parameter Store by path prefix (e.g. `ssm:///prod/myapp/`).
 - **Implementation Notes:**
@@ -41,22 +18,45 @@ New providers are intentionally isolated behind `provider.Adapter` so contributo
 
 ---
 
-## 4. `feat(provider): add Doppler adapter (doppler://)`
+## 2. `feat(provider): add HashiCorp Vault KV v2 adapter (vault://)`
 
-- **Summary:** Fetch config keys from Doppler (`doppler://<project>/<config>`) using `DOPPLER_TOKEN` and the Doppler REST API.
+- **Summary:** Fetch secret keys from HashiCorp Vault KV v2 (`vault://<mount>/<path>`) using `VAULT_ADDR` and `VAULT_TOKEN`.
 - **Implementation Notes:**
-  - Create `internal/features/provider/doppler/adapter.go` (`Name()` returns `"doppler"`).
-  - Use stdlib `net/http` with injectable `HTTPDoer` and `TokenProvider` (see `internal/features/provider/github/adapter.go` for reference).
-  - Set an explicit timeout, drain/close `resp.Body`, and fail closed on missing `DOPPLER_TOKEN` or 401/403/404 without leaking tokens.
-- **Acceptance Criteria:** `httptest.NewServer` unit tests (success, missing token, 401/403/404, timeout), zero external dependencies added, `go test -race ./...` and `go vet ./...` pass.
+  - Create `internal/features/provider/vault/adapter.go` (`Name()` returns `"vault"`).
+  - Use stdlib `net/http` with injectable `HTTPDoer`, `TokenProvider`, and base URL provider (`VAULT_ADDR`)—zero external dependencies.
+  - Support optional `VAULT_NAMESPACE` header if present.
+  - Wrap fetched values in `contract.NewSecretValue(...)` and fail closed on missing token/addr or HTTP 401/403/404 without exposing `VAULT_TOKEN`.
+- **Acceptance Criteria:** `httptest.NewServer` unit tests (success, namespace header, missing token/addr, 401/403/404, timeout, token non-leakage), `go test -race ./...` and `go vet ./...` pass.
 
 ---
 
-## 5. `feat(provider): add Infisical adapter (infisical://)`
+## 3. `feat(provider): add GCP Secret Manager adapter (gcp-sm://)`
 
-- **Summary:** Fetch secret keys from the Infisical REST API (`infisical://<projectID>/<envSlug>#<secretPath>`) using `INFISICAL_TOKEN`.
+- **Summary:** List secret keys (and optionally latest versions) from Google Cloud Secret Manager (`gcp-sm://<projectID>`).
 - **Implementation Notes:**
-  - Create `internal/features/provider/infisical/adapter.go` (`Name()` returns `"infisical"`).
-  - Use stdlib `net/http` with injectable `HTTPDoer`, configurable base URL (for self-hosted instances via `INFISICAL_API_URL`), and `TokenProvider`.
-  - Wrap fetched values in `contract.NewSecretValue(...)` and fail closed on auth/network errors without exposing `INFISICAL_TOKEN`.
-- **Acceptance Criteria:** `httptest.NewServer` unit tests (success, self-hosted base URL, 401/403/404, timeout, token non-leakage), zero external dependencies added, `go test -race ./...` and `go vet ./...` pass.
+  - Create `internal/features/provider/gcpsm/adapter.go` (`Name()` returns `"gcp-sm"`).
+  - Isolate Secret Manager calls behind a minimal interface so unit tests run offline without GCP credentials.
+  - If only listing secret names (without accessing payloads), set `HasValue: false` so key presence is still validated against `envlens.yaml` and `envlens diff`.
+- **Acceptance Criteria:** Offline unit tests with a mock client (pagination + auth/not-found errors), `go test -race ./...` and `go vet ./...` pass.
+
+---
+
+## 4. `feat(provider): add Azure Key Vault adapter (azure-kv://)`
+
+- **Summary:** List secret keys from Azure Key Vault (`azure-kv://<vaultName>`) via REST or a minimal injectable client interface.
+- **Implementation Notes:**
+  - Create `internal/features/provider/azurekv/adapter.go` (`Name()` returns `"azure-kv"`).
+  - Isolate API calls behind an injectable interface for offline unit testing.
+  - Normalize Azure Key Vault secret names (note `-` vs `_` mapping option if needed) and wrap any concrete values in `contract.NewSecretValue(...)`.
+- **Acceptance Criteria:** Offline unit tests covering pagination, auth errors, and timeout handling; `go test -race ./...` and `go vet ./...` pass.
+
+---
+
+## 5. `feat(provider): add 1Password CLI adapter (op://)`
+
+- **Summary:** Read environment items from 1Password CLI (`op://<vault>/<item>`) using an injectable command runner interface.
+- **Implementation Notes:**
+  - Create `internal/features/provider/onepassword/adapter.go` (`Name()` returns `"op"`).
+  - Abstract subprocess execution behind a `CommandRunner` interface using `exec.CommandContext` (never shell string concatenation).
+  - Wrap values in `contract.NewSecretValue(...)` and never include CLI stdout/stderr secret data in returned errors.
+- **Acceptance Criteria:** Offline unit tests using a mock `CommandRunner` (success, missing `op` binary, non-zero exit), `go test -race ./...` and `go vet ./...` pass.
