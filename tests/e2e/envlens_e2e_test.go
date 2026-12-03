@@ -196,3 +196,52 @@ DATABASE_URL = "postgres://localhost:5432/app"
 	assert.Equal(t, 0, tfvarsCode)
 	assert.Contains(t, tfvarsOut, "OK (check)")
 }
+
+func TestE2E_ShouldDiffContractSourcesWithZeroArgs(t *testing.T) {
+	bin := buildBinary(t)
+
+	// Arrange 1: real repository examples/envlens.yaml (3 sources, in sync)
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	require.NoError(t, err)
+
+	// Act 1
+	cleanOut, cleanErr, cleanCode := runCLI(t, bin, repoRoot, "diff", "--contract", "examples/envlens.yaml")
+
+	// Assert 1
+	assert.Equal(t, 0, cleanCode, "stderr: %s", cleanErr)
+	assert.Contains(t, cleanOut, "OK (diff)")
+
+	// Arrange 2: isolated temp dir with 3-source contract where 3rd source has missing key drift
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "envlens.yaml"), []byte(`version: 1
+sources:
+  - .env.example
+  - docker-compose.yml
+  - wrangler.toml
+vars:
+  PORT:
+    type: int
+    required: true
+  LOG_LEVEL:
+    type: string
+    required: true
+`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".env.example"), []byte("PORT=8080\nLOG_LEVEL=info\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte(`services:
+  api:
+    environment:
+      PORT: 8080
+      LOG_LEVEL: info
+`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "wrangler.toml"), []byte(`[vars]
+PORT = 8080
+`), 0o600))
+
+	// Act 2
+	driftOut, _, driftCode := runCLI(t, bin, dir, "diff", "--contract", "envlens.yaml")
+
+	// Assert 2
+	assert.Equal(t, 1, driftCode)
+	assert.Contains(t, driftOut, "LOG_LEVEL")
+	assert.Contains(t, driftOut, "ENVLENS101")
+}

@@ -127,6 +127,99 @@ func TestCLI_DiffShouldDetectDriftBetweenSources(t *testing.T) {
 	assert.Contains(t, stdout.String(), "ENVLENS101")
 }
 
+func TestCLI_DiffShouldPassWhenContractSourcesMatch(t *testing.T) {
+	// Arrange
+	files := map[string][]byte{
+		"envlens.yaml": []byte("version: 1\nsources:\n  - .env.example\n  - docker-compose.yml\n  - .env.staging\nvars:\n  PORT:\n    type: int\n"),
+		".env.example": []byte("PORT=8080\n"),
+		"docker-compose.yml": []byte(
+			"services:\n  api:\n    environment:\n      PORT: \"8080\"\n",
+		),
+		".env.staging": []byte("PORT=8080\n"),
+	}
+	deps, stdout, _, _ := newTestDeps(t, files)
+
+	// Act
+	code := cli.Execute(context.Background(), []string{"diff", "--format", "json"}, deps)
+
+	// Assert
+	assert.Equal(t, report.ExitOK, code)
+	var rep report.Report
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &rep))
+	assert.Equal(t, []string{".env.example", "docker-compose.yml", ".env.staging"}, rep.Targets)
+	assert.Empty(t, rep.Findings)
+}
+
+func TestCLI_DiffShouldDetectDriftOnThirdContractSource(t *testing.T) {
+	// Arrange
+	files := map[string][]byte{
+		"custom.yaml":  []byte("version: 1\nsources:\n  - .env.example\n  - docker-compose.yml\n  - .env.staging\nvars:\n  PORT:\n    type: int\n  REDIS_URL:\n    type: string\n"),
+		".env.example": []byte("PORT=8080\nREDIS_URL=redis://localhost:6379\n"),
+		"docker-compose.yml": []byte(
+			"services:\n  api:\n    environment:\n      PORT: \"8080\"\n      REDIS_URL: redis://localhost:6379\n",
+		),
+		".env.staging": []byte("PORT=8080\n"),
+	}
+	deps, stdout, _, _ := newTestDeps(t, files)
+
+	// Act
+	code := cli.Execute(context.Background(), []string{"diff", "--contract", "custom.yaml"}, deps)
+
+	// Assert
+	assert.Equal(t, report.ExitViolation, code)
+	assert.Contains(t, stdout.String(), "REDIS_URL")
+	assert.Contains(t, stdout.String(), "ENVLENS101")
+}
+
+func TestCLI_DiffShouldFailWhenContractHasFewerThanTwoSources(t *testing.T) {
+	// Arrange
+	files := map[string][]byte{
+		"envlens.yaml": []byte("version: 1\nsources:\n  - .env.example\nvars:\n  PORT:\n    type: int\n"),
+		".env.example": []byte("PORT=8080\n"),
+	}
+	deps, _, stderr, _ := newTestDeps(t, files)
+
+	// Act
+	code := cli.Execute(context.Background(), []string{"diff"}, deps)
+
+	// Assert
+	assert.Equal(t, report.ExitRuntimeError, code)
+	assert.Contains(t, stderr.String(), "at least 2 sources")
+}
+
+func TestCLI_DiffShouldFailWhenGivenInvalidArgumentCount(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "should reject single source argument",
+			args: []string{"diff", ".env.example"},
+			want: "accepts 0 or 2 arguments, received 1",
+		},
+		{
+			name: "should reject three source arguments",
+			args: []string{"diff", ".env.example", "docker-compose.yml", ".env.staging"},
+			want: "accepts 0 or 2 arguments, received 3",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			deps, _, stderr, _ := newTestDeps(t, map[string][]byte{})
+
+			// Act
+			code := cli.Execute(context.Background(), tc.args, deps)
+
+			// Assert
+			assert.Equal(t, report.ExitRuntimeError, code)
+			assert.Contains(t, stderr.String(), tc.want)
+		})
+	}
+}
+
 func TestCLI_InitShouldGenerateContractWithoutLeakingValues(t *testing.T) {
 	// Arrange
 	sampleValue := "fixture-do-not-copy-value"

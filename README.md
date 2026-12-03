@@ -13,6 +13,26 @@ EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a sing
 
 ## Installation
 
+### One-Line Installer (Linux, macOS, Windows)
+
+Install the latest pre-built static binary with automatic `SHA-256` verification against GitHub Release `checksums.txt`:
+
+**Linux / macOS:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pandusatrianura/EnvLens/main/scripts/install.sh | sh
+```
+
+Optional overrides: `ENVLENS_VERSION=v0.3.0` and `ENVLENS_INSTALL_DIR="$HOME/.local/bin"`.
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/pandusatrianura/EnvLens/main/scripts/install.ps1 | iex
+```
+
+Optional overrides: `$env:ENVLENS_VERSION="v0.3.0"` and `$env:ENVLENS_INSTALL_DIR="$env:LOCALAPPDATA\Programs\EnvLens\bin"`.
+
 ### Go Install
 
 ```bash
@@ -37,7 +57,13 @@ CGO_ENABLED=0 go build -o envlens ./cmd/envlens
 # Try the included examples in 10 seconds
 envlens check --contract examples/envlens.yaml
 
-# Detect drift between two sources
+# Diff all sources listed in envlens.yaml (baseline = first source)
+envlens diff --contract examples/envlens.yaml
+
+# Or diff envlens.yaml in the current directory with zero arguments
+envlens diff
+
+# Detect drift between two explicit sources
 envlens diff examples/.env.example examples/docker-compose.yml
 
 # Generate a starter envlens.yaml from .env.example (types inferred, values never copied)
