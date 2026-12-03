@@ -135,6 +135,7 @@ vars:
 | `env` | `env://`, `env://?prefix=APP_` | Reads runtime OS environment variables with optional prefix filtering |
 | `gh` | `gh://owner/repo`, `gh://owner/repo?variables_only=true#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (use `variables_only=true` when token lacks `Secrets: read`) |
 | `doppler` | `doppler://my-project/prd` | Reads config keys from Doppler REST API via `DOPPLER_TOKEN` |
+| `infisical` | `infisical://proj-id/prod#backend` | Reads secret keys from Infisical REST API via `INFISICAL_TOKEN` (supports `INFISICAL_API_URL`) |
 
 ## Contributing a Provider
 

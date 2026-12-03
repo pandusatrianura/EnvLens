@@ -16,6 +16,7 @@ import (
 	"github.com/pandusatrianura/envlens/internal/features/provider/env"
 	"github.com/pandusatrianura/envlens/internal/features/provider/github"
 	"github.com/pandusatrianura/envlens/internal/features/provider/helm"
+	"github.com/pandusatrianura/envlens/internal/features/provider/infisical"
 	"github.com/pandusatrianura/envlens/internal/features/provider/tfvars"
 	"github.com/pandusatrianura/envlens/internal/features/provider/toml"
 	"github.com/pandusatrianura/envlens/internal/features/report"
@@ -77,6 +78,7 @@ func buildRegistry(reader provider.FileReader) (*provider.Registry, error) {
 		env.NewAdapter(nil),
 		github.NewAdapter(),
 		doppler.NewAdapter(),
+		infisical.NewAdapter(),
 	}
 	for _, a := range adapters {
 		if err := reg.Register(a); err != nil {
