@@ -28,7 +28,7 @@ Install the latest pre-built static binary with automatic `SHA-256` verification
 curl -fsSL https://raw.githubusercontent.com/pandusatrianura/EnvLens/main/scripts/install.sh | sh
 ```
 
-Optional overrides: `ENVLENS_VERSION=v0.3.0` and `ENVLENS_INSTALL_DIR="$HOME/.local/bin"`.
+Optional overrides: `ENVLENS_VERSION=v0.5.0` and `ENVLENS_INSTALL_DIR="$HOME/.local/bin"`.
 
 **Windows (PowerShell):**
 
@@ -36,7 +36,7 @@ Optional overrides: `ENVLENS_VERSION=v0.3.0` and `ENVLENS_INSTALL_DIR="$HOME/.lo
 irm https://raw.githubusercontent.com/pandusatrianura/EnvLens/main/scripts/install.ps1 | iex
 ```
 
-Optional overrides: `$env:ENVLENS_VERSION="v0.3.0"` and `$env:ENVLENS_INSTALL_DIR="$env:LOCALAPPDATA\Programs\EnvLens\bin"`.
+Optional overrides: `$env:ENVLENS_VERSION="v0.5.0"` and `$env:ENVLENS_INSTALL_DIR="$env:LOCALAPPDATA\Programs\EnvLens\bin"`.
 
 ### Go Install
 
@@ -138,7 +138,7 @@ jobs:
       - name: Validate config contract
         id: envlens
         continue-on-error: true
-        uses: pandusatrianura/EnvLens@v0.3.0
+        uses: pandusatrianura/EnvLens@v0.5.0
         with:
           command: "check --contract envlens.yaml --source .env.example --source docker-compose.yml --format sarif"
           sarif-file: "envlens.sarif"
@@ -161,7 +161,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/pandusatrianura/EnvLens
-    rev: v0.3.0
+    rev: v0.5.0
     hooks:
       - id: envlens-check
         args: [--contract, envlens.yaml, --source, .env.example]

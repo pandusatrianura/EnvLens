@@ -23,7 +23,7 @@ validate_version() {
             if printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
                 return 0
             fi
-            fail "invalid ENVLENS_VERSION '$1': expected 'latest' or semver tag like 'v0.3.0'"
+            fail "invalid ENVLENS_VERSION '$1': expected 'latest' or semver tag like 'v0.5.0'"
             ;;
     esac
 }

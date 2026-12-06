@@ -14,7 +14,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 }
 
 if ($Version -notmatch '^(latest|v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$') {
-    throw "Invalid ENVLENS_VERSION '$Version'. Expected 'latest' or semver tag like 'v0.3.0'."
+    throw "Invalid ENVLENS_VERSION '$Version'. Expected 'latest' or semver tag like 'v0.5.0'."
 }
 
 $Arch = $env:PROCESSOR_ARCHITECTURE

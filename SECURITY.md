@@ -13,8 +13,8 @@ EnvLens inspects sensitive environment configurations (`.env`, Docker Compose, K
 
 | Version | Supported |
 | --- | --- |
-| `0.3.x` | Yes |
-| `< 0.3.0` | Upgrade to `0.3.x` |
+| `0.5.x` | Yes |
+| `< 0.5.0` | Upgrade to `0.5.x` |
 
 ## Reporting a Vulnerability
 
