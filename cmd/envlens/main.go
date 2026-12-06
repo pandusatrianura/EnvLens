@@ -10,15 +10,19 @@ import (
 
 	"github.com/pandusatrianura/envlens/internal/cli"
 	"github.com/pandusatrianura/envlens/internal/features/provider"
+	"github.com/pandusatrianura/envlens/internal/features/provider/azurekv"
 	"github.com/pandusatrianura/envlens/internal/features/provider/compose"
 	"github.com/pandusatrianura/envlens/internal/features/provider/doppler"
 	"github.com/pandusatrianura/envlens/internal/features/provider/dotenv"
 	"github.com/pandusatrianura/envlens/internal/features/provider/env"
+	"github.com/pandusatrianura/envlens/internal/features/provider/gcpsm"
 	"github.com/pandusatrianura/envlens/internal/features/provider/github"
 	"github.com/pandusatrianura/envlens/internal/features/provider/helm"
 	"github.com/pandusatrianura/envlens/internal/features/provider/infisical"
+	"github.com/pandusatrianura/envlens/internal/features/provider/onepassword"
 	"github.com/pandusatrianura/envlens/internal/features/provider/tfvars"
 	"github.com/pandusatrianura/envlens/internal/features/provider/toml"
+	"github.com/pandusatrianura/envlens/internal/features/provider/vault"
 	"github.com/pandusatrianura/envlens/internal/features/report"
 	"github.com/pandusatrianura/envlens/internal/platform/logger"
 )
@@ -79,6 +83,10 @@ func buildRegistry(reader provider.FileReader) (*provider.Registry, error) {
 		github.NewAdapter(),
 		doppler.NewAdapter(),
 		infisical.NewAdapter(),
+		vault.NewAdapter(),
+		gcpsm.NewAdapter(),
+		azurekv.NewAdapter(),
+		onepassword.NewAdapter(),
 	}
 	for _, a := range adapters {
 		if err := reg.Register(a); err != nil {

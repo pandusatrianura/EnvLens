@@ -5,7 +5,7 @@
 [![Go Version](https://img.shields.io/github/go-mod/go-version/pandusatrianura/EnvLens)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Schema contract validation & cross-source drift detection for `.env`, Docker Compose, Helm/Kubernetes, TOML, Terraform `.tfvars`, runtime OS env, GitHub Actions, Doppler, and Infisical.**
+**Schema contract validation & cross-source drift detection for `.env`, Docker Compose, Helm/Kubernetes, TOML, Terraform `.tfvars`, runtime OS env, GitHub Actions, Doppler, Infisical, HashiCorp Vault, GCP Secret Manager, Azure Key Vault, and 1Password CLI.**
 
 EnvLens goes beyond `.env` syntax linting or secret scanning: it enforces a single typed contract (`envlens.yaml`) and compares keys across your local files, containers, charts, and remote CI/secret stores—without ever printing secret values.
 
@@ -214,10 +214,14 @@ vars:
 | `gh` | `gh://owner/repo`, `gh://owner/repo?variables_only=true#production` | Reads GitHub Actions Variables & Secrets via `GITHUB_TOKEN` (use `variables_only=true` when token lacks `Secrets: read`) |
 | `doppler` | `doppler://my-project/prd` | Reads config keys from Doppler REST API via `DOPPLER_TOKEN` |
 | `infisical` | `infisical://proj-id/prod#backend` | Reads secret keys from Infisical REST API via `INFISICAL_TOKEN` (supports `INFISICAL_API_URL`) |
+| `vault` | `vault://secret/prod/myapp` | Reads KV v2 secrets from HashiCorp Vault via `VAULT_ADDR`, `VAULT_TOKEN`, and optional `VAULT_NAMESPACE` |
+| `gcp-sm` | `gcp-sm://my-project?normalize=env` | Lists secret keys from GCP Secret Manager via `GOOGLE_OAUTH_ACCESS_TOKEN` / `GCP_ACCESS_TOKEN` (`HasValue: false`) |
+| `azure-kv` | `azure-kv://my-vault?normalize=env` | Lists secret keys from Azure Key Vault via `AZURE_KEYVAULT_TOKEN` / `AZURE_ACCESS_TOKEN` (`HasValue: false`) |
+| `op` | `op://Production/Backend-Env` | Reads item fields from 1Password CLI (`op item get`) with `SecretValue` redaction |
 
 ## Contributing
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), [Add a New Provider in 15 Minutes](docs/add-a-provider.md), and our open [Good First Issues](docs/good-first-issues.md) (such as AWS SSM, GCP Secret Manager, Azure Key Vault, HashiCorp Vault, or 1Password CLI).
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), [Add a New Provider in 15 Minutes](docs/add-a-provider.md), and our open [Good First Issues](docs/good-first-issues.md) (such as AWS SSM Parameter Store `ssm://`).
 
 ## Security
 

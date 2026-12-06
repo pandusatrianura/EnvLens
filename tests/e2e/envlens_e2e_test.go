@@ -252,3 +252,32 @@ PORT = 8080
 	assert.Equal(t, 0, ignoredCode, "stderr: %s", ignoredErr)
 	assert.Contains(t, ignoredOut, "OK (diff)")
 }
+
+func TestE2E_ShouldListAllThirteenRegisteredProviders(t *testing.T) {
+	// Arrange
+	bin := buildBinary(t)
+	dir := t.TempDir()
+
+	// Act
+	out, errOut, code := runCLI(t, bin, dir, "providers")
+
+	// Assert
+	assert.Equal(t, 0, code, "stderr: %s", errOut)
+	for _, scheme := range []string{
+		"azure-kv",
+		"compose",
+		"doppler",
+		"dotenv",
+		"env",
+		"gcp-sm",
+		"gh",
+		"helm",
+		"infisical",
+		"op",
+		"tfvars",
+		"toml",
+		"vault",
+	} {
+		assert.Contains(t, out, scheme)
+	}
+}

@@ -2,7 +2,7 @@
 
 New providers are intentionally isolated behind `provider.Adapter` so contributors can build and test them without modifying the core validator, diff engine, or SARIF formatter. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [Add a New Provider in 15 Minutes](add-a-provider.md) before opening a PR.
 
-> **Shipped adapters:** `dotenv://`, `compose://`, `helm://`, `env://`, `gh://`, `toml://` (#1), `tfvars://` (#2), `doppler://` (#4), and `infisical://` (#5) are already implemented.
+> **Shipped adapters:** `dotenv://`, `compose://`, `helm://`, `env://`, `gh://`, `toml://` (#1), `tfvars://` (#2), `doppler://` (#4), `infisical://` (#5), `vault://` (#6), `gcp-sm://` (#7), `azure-kv://` (#8), and `op://` (#9) are already implemented. Only `#3` (`ssm://`) remains open below, alongside reference specs for the shipped cloud adapters.
 
 ---
 
