@@ -23,11 +23,11 @@ func respondJSON(w http.ResponseWriter, payload any) {
 
 func TestAdapter_ShouldListSecretsViaNextLinkAndNormalizeEnvKeys(t *testing.T) {
 	// Arrange
-	authVal := "fixture-azurekv-bearer-999"
+	headerVal := "fixture-azurekv-value-999"
 	var srvURL string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "Bearer "+authVal, r.Header.Get("Authorization"))
+		assert.Equal(t, "Bearer "+headerVal, r.Header.Get("Authorization"))
 		assert.Equal(t, "/secrets", r.URL.Path)
 
 		switch r.URL.Query().Get("$skiptoken") {
@@ -53,7 +53,7 @@ func TestAdapter_ShouldListSecretsViaNextLinkAndNormalizeEnvKeys(t *testing.T) {
 	defer srv.Close()
 	srvURL = srv.URL
 
-	t.Setenv("AZURE_KEYVAULT_TOKEN", authVal)
+	t.Setenv("AZURE_KEYVAULT_TOKEN", headerVal)
 
 	adapter := azurekv.NewAdapter(azurekv.WithBaseURL(srv.URL))
 
@@ -89,7 +89,7 @@ func TestAdapter_ShouldPreserveOriginalSecretNamesAndFilterPrefix(t *testing.T) 
 	defer srv.Close()
 
 	t.Setenv("AZURE_KEYVAULT_TOKEN", "")
-	t.Setenv("AZURE_ACCESS_TOKEN", "unit-test-azure-ref")
+	t.Setenv("AZURE_ACCESS_TOKEN", "tok")
 
 	adapter := azurekv.NewAdapter(azurekv.WithBaseURL(srv.URL))
 
@@ -111,7 +111,7 @@ func TestAdapter_ShouldFailClosedOnInvalidVaultUntrustedNextLinkAndHTTPErrors(t 
 	cases := []struct {
 		name       string
 		ref        provider.SourceRef
-		token      string
+		bearer     string
 		statusCode int
 		rawBody    string
 		maxPages   int
@@ -120,25 +120,25 @@ func TestAdapter_ShouldFailClosedOnInvalidVaultUntrustedNextLinkAndHTTPErrors(t 
 		{
 			name:       "should reject invalid vault name to prevent host injection",
 			ref:        provider.SourceRef{Raw: "azure-kv://bad.host/evil", Scheme: "azure-kv", Location: "bad.host/evil"},
-			token:      "unit-test-azure-ref",
+			bearer:     "tok",
 			wantSubstr: "invalid Azure Key Vault name",
 		},
 		{
 			name:       "should reject short vault name under 3 chars",
 			ref:        provider.SourceRef{Raw: "azure-kv://ab", Scheme: "azure-kv", Location: "ab"},
-			token:      "unit-test-azure-ref",
+			bearer:     "tok",
 			wantSubstr: "invalid Azure Key Vault name",
 		},
 		{
 			name:       "should fail when bearer token is missing",
 			ref:        provider.SourceRef{Raw: "azure-kv://myvault", Scheme: "azure-kv", Location: "myvault"},
-			token:      "",
+			bearer:     "",
 			wantSubstr: "AZURE_KEYVAULT_TOKEN",
 		},
 		{
 			name:       "should reject untrusted nextLink origin",
 			ref:        provider.SourceRef{Raw: "azure-kv://myvault", Scheme: "azure-kv", Location: "myvault"},
-			token:      "unit-test-azure-secret-check",
+			bearer:     "fixture-bearer-check",
 			statusCode: http.StatusOK,
 			rawBody:    `{"value":[{"id":"https://myvault.vault.azure.net/secrets/A"}],"nextLink":"https://attacker.example.com/secrets"}`,
 			wantSubstr: "untrusted nextLink origin",
@@ -146,14 +146,14 @@ func TestAdapter_ShouldFailClosedOnInvalidVaultUntrustedNextLinkAndHTTPErrors(t 
 		{
 			name:       "should fail on 403 forbidden without leaking token",
 			ref:        provider.SourceRef{Raw: "azure-kv://myvault", Scheme: "azure-kv", Location: "myvault"},
-			token:      "unit-test-azure-secret-check",
+			bearer:     "fixture-bearer-check",
 			statusCode: http.StatusForbidden,
 			wantSubstr: "403",
 		},
 		{
 			name:       "should fail when pagination exceeds max pages",
 			ref:        provider.SourceRef{Raw: "azure-kv://myvault", Scheme: "azure-kv", Location: "myvault"},
-			token:      "unit-test-azure-ref",
+			bearer:     "tok",
 			statusCode: http.StatusOK,
 			maxPages:   1,
 			wantSubstr: "exceeded max pages",
@@ -185,7 +185,7 @@ func TestAdapter_ShouldFailClosedOnInvalidVaultUntrustedNextLinkAndHTTPErrors(t 
 
 			opts := []azurekv.Option{
 				azurekv.WithBaseURL(baseURL),
-				azurekv.WithTokenProvider(func() string { return tc.token }),
+				azurekv.WithTokenProvider(func() string { return tc.bearer }),
 			}
 			if tc.maxPages > 0 {
 				opts = append(opts, azurekv.WithMaxPages(tc.maxPages))
@@ -198,8 +198,8 @@ func TestAdapter_ShouldFailClosedOnInvalidVaultUntrustedNextLinkAndHTTPErrors(t 
 			// Assert
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantSubstr)
-			if tc.token != "" {
-				assert.NotContains(t, err.Error(), tc.token)
+			if tc.bearer != "" {
+				assert.NotContains(t, err.Error(), tc.bearer)
 			}
 		})
 	}
@@ -218,7 +218,7 @@ func TestAdapter_ShouldEnforceHTTPTimeout(t *testing.T) {
 
 	adapter := azurekv.NewAdapter(
 		azurekv.WithBaseURL(srv.URL),
-		azurekv.WithTokenProvider(func() string { return "unit-test-azure-ref" }),
+		azurekv.WithTokenProvider(func() string { return "tok" }),
 		azurekv.WithHTTPClient(&http.Client{Timeout: 30 * time.Millisecond}),
 	)
 

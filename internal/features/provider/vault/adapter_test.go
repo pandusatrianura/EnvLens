@@ -23,11 +23,11 @@ func respondJSON(w http.ResponseWriter, payload any) {
 
 func TestAdapter_ShouldFetchKVv2SecretsAndNamespaceHeader(t *testing.T) {
 	// Arrange
-	authVal := "fixture-vault-ref-999"
+	headerVal := "fixture-vault-value-999"
 	sampleDSN := "postgres://db.example.internal:5432/app"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, authVal, r.Header.Get("X-Vault-Token"))
+		assert.Equal(t, headerVal, r.Header.Get("X-Vault-Token"))
 		assert.Equal(t, "team-platform", r.Header.Get("X-Vault-Namespace"))
 		assert.Equal(t, "/v1/secret/data/prod/myapp", r.URL.Path)
 
@@ -45,7 +45,7 @@ func TestAdapter_ShouldFetchKVv2SecretsAndNamespaceHeader(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("VAULT_ADDR", srv.URL)
-	t.Setenv("VAULT_TOKEN", authVal)
+	t.Setenv("VAULT_TOKEN", headerVal)
 	t.Setenv("VAULT_NAMESPACE", "team-platform")
 
 	adapter := vault.NewAdapter()
@@ -93,7 +93,7 @@ func TestAdapter_ShouldOmitNamespaceHeaderWhenUnset(t *testing.T) {
 
 	adapter := vault.NewAdapter(
 		vault.WithBaseURL(srv.URL),
-		vault.WithTokenProvider(func() string { return "unit-test-vault-ref" }),
+		vault.WithTokenProvider(func() string { return "tok" }),
 		vault.WithNamespaceProvider(func() string { return "" }),
 	)
 
@@ -115,7 +115,7 @@ func TestAdapter_ShouldFailClosedOnAuthConfigAndHTTPErrorsWithoutLeakingToken(t 
 		name       string
 		ref        provider.SourceRef
 		addr       string
-		token      string
+		header     string
 		statusCode int
 		rawBody    string
 		wantSubstr string
@@ -124,41 +124,41 @@ func TestAdapter_ShouldFailClosedOnAuthConfigAndHTTPErrorsWithoutLeakingToken(t 
 			name:       "should reject malformed source ref without mount/path",
 			ref:        provider.SourceRef{Raw: "vault://secret", Scheme: "vault", Location: "secret"},
 			addr:       "https://vault.example.internal",
-			token:      "unit-test-vault-ref",
+			header:     "tok",
 			wantSubstr: "mount/path",
 		},
 		{
 			name:       "should fail when VAULT_ADDR is missing",
 			ref:        provider.SourceRef{Raw: "vault://secret/app", Scheme: "vault", Location: "secret/app"},
 			addr:       "",
-			token:      "unit-test-vault-ref",
+			header:     "tok",
 			wantSubstr: "VAULT_ADDR",
 		},
 		{
 			name:       "should fail when VAULT_TOKEN is missing",
 			ref:        provider.SourceRef{Raw: "vault://secret/app", Scheme: "vault", Location: "secret/app"},
 			addr:       "https://vault.example.internal",
-			token:      "",
+			header:     "",
 			wantSubstr: "VAULT_TOKEN",
 		},
 		{
 			name:       "should fail on 403 forbidden without leaking token",
 			ref:        provider.SourceRef{Raw: "vault://secret/app", Scheme: "vault", Location: "secret/app"},
-			token:      "unit-test-vault-secret-check",
+			header:     "fixture-header-check",
 			statusCode: http.StatusForbidden,
 			wantSubstr: "403",
 		},
 		{
 			name:       "should fail on 404 not found",
 			ref:        provider.SourceRef{Raw: "vault://secret/missing", Scheme: "vault", Location: "secret/missing"},
-			token:      "unit-test-vault-ref",
+			header:     "tok",
 			statusCode: http.StatusNotFound,
 			wantSubstr: "404",
 		},
 		{
 			name:       "should fail on malformed JSON payload",
 			ref:        provider.SourceRef{Raw: "vault://secret/app", Scheme: "vault", Location: "secret/app"},
-			token:      "unit-test-vault-ref",
+			header:     "tok",
 			statusCode: http.StatusOK,
 			rawBody:    "{invalid",
 			wantSubstr: "decoding vault JSON",
@@ -184,13 +184,13 @@ func TestAdapter_ShouldFailClosedOnAuthConfigAndHTTPErrorsWithoutLeakingToken(t 
 
 			adapter := vault.NewAdapter(
 				vault.WithBaseURL(addr),
-				vault.WithTokenProvider(func() string { return tc.token }),
+				vault.WithTokenProvider(func() string { return tc.header }),
 				vault.WithNamespaceProvider(func() string { return "" }),
 			)
 			if tc.addr == "" && tc.statusCode == 0 {
 				t.Setenv("VAULT_ADDR", "")
 				adapter = vault.NewAdapter(
-					vault.WithTokenProvider(func() string { return tc.token }),
+					vault.WithTokenProvider(func() string { return tc.header }),
 				)
 			}
 
@@ -200,8 +200,8 @@ func TestAdapter_ShouldFailClosedOnAuthConfigAndHTTPErrorsWithoutLeakingToken(t 
 			// Assert
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantSubstr)
-			if tc.token != "" {
-				assert.NotContains(t, err.Error(), tc.token)
+			if tc.header != "" {
+				assert.NotContains(t, err.Error(), tc.header)
 			}
 		})
 	}
@@ -220,7 +220,7 @@ func TestAdapter_ShouldEnforceHTTPTimeout(t *testing.T) {
 
 	adapter := vault.NewAdapter(
 		vault.WithBaseURL(srv.URL),
-		vault.WithTokenProvider(func() string { return "unit-test-vault-ref" }),
+		vault.WithTokenProvider(func() string { return "tok" }),
 		vault.WithHTTPClient(&http.Client{Timeout: 30 * time.Millisecond}),
 	)
 

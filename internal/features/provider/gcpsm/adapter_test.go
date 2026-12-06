@@ -23,10 +23,10 @@ func respondJSON(w http.ResponseWriter, payload any) {
 
 func TestAdapter_ShouldListPaginatedSecretsAndSupportNormalizeAndPrefix(t *testing.T) {
 	// Arrange
-	authVal := "fixture-gcpsm-bearer-999"
+	headerVal := "fixture-gcpsm-value-999"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "Bearer "+authVal, r.Header.Get("Authorization"))
+		assert.Equal(t, "Bearer "+headerVal, r.Header.Get("Authorization"))
 		assert.Equal(t, "/v1/projects/my-prod-project/secrets", r.URL.Path)
 
 		switch r.URL.Query().Get("pageToken") {
@@ -50,7 +50,7 @@ func TestAdapter_ShouldListPaginatedSecretsAndSupportNormalizeAndPrefix(t *testi
 	}))
 	defer srv.Close()
 
-	t.Setenv("GOOGLE_OAUTH_ACCESS_TOKEN", authVal)
+	t.Setenv("GOOGLE_OAUTH_ACCESS_TOKEN", headerVal)
 
 	adapter := gcpsm.NewAdapter(gcpsm.WithBaseURL(srv.URL))
 
@@ -88,7 +88,7 @@ func TestAdapter_ShouldPreserveExactSecretNamesByDefault(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("GOOGLE_OAUTH_ACCESS_TOKEN", "")
-	t.Setenv("GCP_ACCESS_TOKEN", "unit-test-gcp-ref")
+	t.Setenv("GCP_ACCESS_TOKEN", "tok")
 
 	adapter := gcpsm.NewAdapter(gcpsm.WithBaseURL(srv.URL))
 
@@ -110,7 +110,7 @@ func TestAdapter_ShouldFailClosedOnInvalidRefsAuthErrorsAndMaxPages(t *testing.T
 	cases := []struct {
 		name       string
 		ref        provider.SourceRef
-		token      string
+		bearer     string
 		statusCode int
 		rawBody    string
 		maxPages   int
@@ -119,33 +119,33 @@ func TestAdapter_ShouldFailClosedOnInvalidRefsAuthErrorsAndMaxPages(t *testing.T
 		{
 			name:       "should reject invalid project ID with path slash",
 			ref:        provider.SourceRef{Raw: "gcp-sm://bad/project", Scheme: "gcp-sm", Location: "bad/project"},
-			token:      "unit-test-gcp-ref",
+			bearer:     "tok",
 			wantSubstr: "invalid GCP project ID",
 		},
 		{
 			name:       "should fail when access token is missing",
 			ref:        provider.SourceRef{Raw: "gcp-sm://proj-1", Scheme: "gcp-sm", Location: "proj-1"},
-			token:      "",
+			bearer:     "",
 			wantSubstr: "GOOGLE_OAUTH_ACCESS_TOKEN",
 		},
 		{
 			name:       "should fail on 401 unauthorized without leaking token",
 			ref:        provider.SourceRef{Raw: "gcp-sm://proj-1", Scheme: "gcp-sm", Location: "proj-1"},
-			token:      "unit-test-gcp-secret-check",
+			bearer:     "fixture-bearer-check",
 			statusCode: http.StatusUnauthorized,
 			wantSubstr: "401",
 		},
 		{
 			name:       "should fail on 404 project not found",
 			ref:        provider.SourceRef{Raw: "gcp-sm://proj-missing", Scheme: "gcp-sm", Location: "proj-missing"},
-			token:      "unit-test-gcp-ref",
+			bearer:     "tok",
 			statusCode: http.StatusNotFound,
 			wantSubstr: "404",
 		},
 		{
 			name:       "should fail when pagination exceeds max pages",
 			ref:        provider.SourceRef{Raw: "gcp-sm://proj-1", Scheme: "gcp-sm", Location: "proj-1"},
-			token:      "unit-test-gcp-ref",
+			bearer:     "tok",
 			statusCode: http.StatusOK,
 			rawBody:    `{"secrets":[{"name":"projects/1/secrets/KEY"}],"nextPageToken":"forever"}`,
 			maxPages:   2,
@@ -172,7 +172,7 @@ func TestAdapter_ShouldFailClosedOnInvalidRefsAuthErrorsAndMaxPages(t *testing.T
 
 			opts := []gcpsm.Option{
 				gcpsm.WithBaseURL(baseURL),
-				gcpsm.WithTokenProvider(func() string { return tc.token }),
+				gcpsm.WithTokenProvider(func() string { return tc.bearer }),
 			}
 			if tc.maxPages > 0 {
 				opts = append(opts, gcpsm.WithMaxPages(tc.maxPages))
@@ -185,8 +185,8 @@ func TestAdapter_ShouldFailClosedOnInvalidRefsAuthErrorsAndMaxPages(t *testing.T
 			// Assert
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantSubstr)
-			if tc.token != "" {
-				assert.NotContains(t, err.Error(), tc.token)
+			if tc.bearer != "" {
+				assert.NotContains(t, err.Error(), tc.bearer)
 			}
 		})
 	}
@@ -205,7 +205,7 @@ func TestAdapter_ShouldEnforceHTTPTimeout(t *testing.T) {
 
 	adapter := gcpsm.NewAdapter(
 		gcpsm.WithBaseURL(srv.URL),
-		gcpsm.WithTokenProvider(func() string { return "unit-test-gcp-ref" }),
+		gcpsm.WithTokenProvider(func() string { return "tok" }),
 		gcpsm.WithHTTPClient(&http.Client{Timeout: 30 * time.Millisecond}),
 	)
 
